@@ -64,12 +64,14 @@ public class WynnItem {
         return base + raw;
     }
 
-    public int getDefence() {
-        return getIdentification(Identification.RAW_DEFENCE).max;
-    }
-
-    public int getAgility() {
-        return getIdentification(Identification.RAW_AGILITY).max;
+    public SkillPoints getBonusSkillPoints() {
+        return new SkillPoints(
+                getIdentification(Identification.RAW_STRENGTH).max,
+                getIdentification(Identification.RAW_DEXTERITY).max,
+                getIdentification(Identification.RAW_INTELLIGENCE).max,
+                getIdentification(Identification.RAW_DEFENCE).max,
+                getIdentification(Identification.RAW_AGILITY).max
+        );
     }
 
 

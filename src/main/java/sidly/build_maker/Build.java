@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
 
+//TODO allow all getters to be called simultainiozly in a stream and only iterate through items once
 public class Build {
     public WynnItem weapon = null;
     public WynnItem boots = null;
@@ -16,6 +17,11 @@ public class Build {
     public WynnItem bracelet = null;
     public WynnItem ring2 = null;
     public WynnItem ring1 = null;
+    public SkillPoints manualAssigned = new SkillPoints();
+
+    public void setManualAssigned(SkillPoints manualAssigned) {
+        this.manualAssigned = manualAssigned;
+    }
 
     public void setWeapon(WynnItem weapon) {
         this.weapon = weapon;
@@ -69,6 +75,7 @@ public class Build {
         this.bracelet   = other.bracelet;
         this.ring1      = other.ring1;
         this.ring2      = other.ring2;
+        this.manualAssigned = other.manualAssigned;
     }
 
     public List<WynnItem> getAllItems() {
@@ -77,24 +84,42 @@ public class Build {
                 .toList();
     }
 
-    public SkillPoints getBonusSkillPoints () {
+    public SkillPoints getRealSkillPoints () {
         List<WynnItem> allItems = getAllItems();
+        SkillPoints bonusSp = new SkillPoints();
         for (WynnItem item : allItems) {
             if (item.type == ItemType.ARMOUR || item.type == ItemType.ACCESSORY) {
-
+                bonusSp.add(item.getBonusSkillPoints());
             }
         }
-        return null;
+        return bonusSp;
     }
 
-    public SkillPoints getBonusVanitySkillPoints () {
+    public SkillPoints getAllSkillPoints () {
         List<WynnItem> allItems = getAllItems();
+        SkillPoints bonusSp = new SkillPoints();
         for (WynnItem item : allItems) {
-
+            bonusSp.add(item.getBonusSkillPoints());
         }
-        return null;
-
+        return SkillPoints.add(bonusSp, manualAssigned);
     }
+
+    public SkillPoints getSkillPointsReqs() {
+        List<WynnItem> allItems = getAllItems();
+        SkillPoints reqs = new SkillPoints();
+
+        for (WynnItem item : allItems) {
+            SkillPoints itemReqs = item.getSkillPointReqs();
+            reqs.strength   = Math.max(reqs.strength,   itemReqs.strength);
+            reqs.dexterity  = Math.max(reqs.dexterity,  itemReqs.dexterity);
+            reqs.intelligence = Math.max(reqs.intelligence, itemReqs.intelligence);
+            reqs.defence    = Math.max(reqs.defence,    itemReqs.defence);
+            reqs.agility    = Math.max(reqs.agility,    itemReqs.agility);
+        }
+
+        return reqs;
+    }
+
 
     public double fitness() {
         if (!meetsRequirements()) return 0;
@@ -127,16 +152,14 @@ public class Build {
     }
 
     public double calculateEhp() {
-        int totalHealth = 0, totalDefence = 130, totalAgility = 130;
+        int totalHealth = 0;
 
-        for (WynnItem item : getAllItems()) {
-            totalHealth  += item.getHealth();
-            totalDefence += item.getAgility();
-            totalAgility += item.getDefence();
-        }
+        boolean assumeConsu = false;
+        SkillPoints totalSp = assumeConsu ? SkillPoints.add(getAllSkillPoints(), new SkillPoints(30, 36, 24, 30, 30)) : getAllSkillPoints();
+        for (WynnItem item : getAllItems()) totalHealth += item.getHealth();
 
-        double dmgReduction = CalculationUtils.getDamageReduction(totalDefence);
-        double dodgeChance  = CalculationUtils.getDodgeChance(totalAgility);
+        double dmgReduction = CalculationUtils.getDamageReduction(totalSp.defence);
+        double dodgeChance  = CalculationUtils.getDodgeChance(totalSp.agility);
 
         double ehp = totalHealth / (1 - (dmgReduction / 100.0));
 
@@ -146,6 +169,65 @@ public class Build {
         ehp /= (1 - (dodgeChance / 100) * 0.9);
 
         return ehp;
+    }
+
+    public void calculateManualSkillPoints() {
+        SkillPoints reqs   = getSkillPointsReqs();  // points required for items
+        SkillPoints realSp = getRealSkillPoints();  // points already granted by items & weapons
+
+        // Determine how many points we still need to meet item requirements
+        SkillPoints reqToAssign = SkillPoints.subtract(reqs, realSp);
+
+        boolean guildTome = true;
+        int remainingTotal = guildTome ? 204 : 200; // max assignable manual points
+
+        // Start by clamping each stat to max 100 and reduce remaining total
+        int strength  = Math.min(reqToAssign.strength, 100);
+        remainingTotal -= strength;
+
+        int dexterity = Math.min(reqToAssign.dexterity, Math.min(100, remainingTotal));
+        remainingTotal -= dexterity;
+
+        int intelligence = Math.min(reqToAssign.intelligence, Math.min(100, remainingTotal));
+        remainingTotal -= intelligence;
+
+        int defence = Math.min(reqToAssign.defence, Math.min(100, remainingTotal));
+        remainingTotal -= defence;
+
+        int agility = Math.min(reqToAssign.agility, Math.min(100, remainingTotal));
+        remainingTotal -= agility;
+
+        // Initialize manualAssigned with current assigned points
+        manualAssigned = new SkillPoints(strength, dexterity, intelligence, defence, agility);
+
+        // Allocate remaining points optimally, but never exceed 100 per stat
+        while (remainingTotal > 0) {
+            SkillPoints originalSp = new SkillPoints(manualAssigned);
+
+            int canAddDef = Math.min(100 - manualAssigned.defence, remainingTotal);
+            int canAddAgi = Math.min(100 - manualAssigned.agility, remainingTotal);
+
+            if (canAddDef <= 0 && canAddAgi <= 0) break; // all stats capped
+
+            // Try adding 1 point to defence
+            if (canAddDef > 0) manualAssigned.defence += 1;
+            double ehpIfDef = calculateEhp();
+            manualAssigned = new SkillPoints(originalSp); // reset
+
+            // Try adding 1 point to agility
+            if (canAddAgi > 0) manualAssigned.agility += 1;
+            double ehpIfAgi = calculateEhp();
+            manualAssigned = new SkillPoints(originalSp); // reset
+
+            // Apply the better point
+            if (ehpIfDef > ehpIfAgi && canAddDef > 0) {
+                manualAssigned.defence += 1;
+            } else if (canAddAgi > 0) {
+                manualAssigned.agility += 1;
+            }
+
+            remainingTotal--;
+        }
     }
 
     @Override
@@ -161,6 +243,7 @@ public class Build {
         if (ring2 != null) sb.append("Ring 2: ").append(ring2.internalName).append("\n");
         if (bracelet != null) sb.append("Bracelet: ").append(bracelet.internalName).append("\n");
         if (necklace != null) sb.append("Necklace: ").append(necklace.internalName).append("\n");
+        sb.append("Assign ").append(this.manualAssigned).append("\n");
 
         return sb.toString();
     }

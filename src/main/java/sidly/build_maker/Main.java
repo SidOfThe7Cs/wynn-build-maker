@@ -24,14 +24,25 @@ public class Main {
     public static void main(String[] args) {
         populateDatabases();
 
-        /*
-        List<Build> builds = createBuild(Main::getEhpValue, 500, 5, itemDatabase.get("Guardian"));
+
+        Build testBuild = new Build();
+        testBuild.weapon = itemDatabase.get("Guardian");
+        testBuild.helmet = itemDatabase.get("Heroism");
+        testBuild.chestplate = itemDatabase.get("Soarfae");
+        testBuild.leggings = itemDatabase.get("Second Wind");
+        testBuild.boots = itemDatabase.get("Statue");
+        testBuild.ring1 = itemDatabase.get("Diamond Solar Ring");
+        testBuild.ring2 = itemDatabase.get("Diamond Solar Ring");
+        testBuild.bracelet = itemDatabase.get("Diamond Solar Bracelet");
+        testBuild.necklace = itemDatabase.get("Diamond Solar Necklace");
+        testBuild.calculateManualSkillPoints();
+
+        List<Build> builds = createBuild(Main::getEhpValue, 200, 5, itemDatabase.get("Guardian"));
         for (Build build : builds) {
             System.out.println(build);
         }
 
 
-         */
     }
 
     private static List<Build> createBuild(ValueFunction valueFunc, int perItem, int outputQuantity, WynnItem weapon) {
@@ -46,29 +57,36 @@ public class Main {
 
         List<Build> builds = new ArrayList<>();
         builds.add(new Build(weapon));
+        System.out.println("starting");
 
         List<Build> builds1 = expand(builds, topBoots, Build::setBoots);
         builds1 = expand(builds1, topLeggings, Build::setLeggings);
         builds1 = prune(builds1, valueFunc, perItem);
+        System.out.println("build1");
 
         List<Build> builds2 = expand(builds, topChestplates, Build::setChestplate);
         builds2 = expand(builds2, topHelmets, Build::setHelmet);
         builds2 = prune(builds2, valueFunc, perItem);
+        System.out.println("build2");
 
         List<Build> builds3 = expand(builds, topNecklaces, Build::setNecklace);
         builds3 = expand(builds3, topBracelets, Build::setBracelet);
         builds3 = prune(builds3, valueFunc, perItem);
+        System.out.println("build3");
 
         List<Build> builds4 = expand(builds, topRings, Build::setRing1);
         builds4 = expand(builds4, topRings, Build::setRing2);
         builds4 = prune(builds4, valueFunc, perItem);
+        System.out.println("build4");
 
 
         List<Build> builds5 = combine(builds1, builds2);
-        builds5 = prune(builds5, valueFunc, perItem * 4);
+        builds5 = prune(builds5, valueFunc, perItem * 2);
+        System.out.println("build5");
 
         List<Build> builds6 = combine(builds3, builds4);
-        builds6 = prune(builds6, valueFunc, perItem * 4);
+        builds6 = prune(builds6, valueFunc, perItem * 2);
+        System.out.println("build6");
 
 
         List<Build> buildsF = combine(builds5, builds6);
@@ -127,6 +145,9 @@ public class Main {
     }
 
     private static List<Build> prune(List<Build> builds, ValueFunction valueFunc, int perItem) {
+        // Assign manual skill points first
+        builds.forEach(Build::calculateManualSkillPoints);
+
         return builds.stream()
                 .sorted(Comparator.comparingDouble(valueFunc::getValue).reversed())
                 .limit(perItem)
@@ -166,8 +187,12 @@ public class Main {
 
 
     public static double getEhpValue(Build build) {
-        return build.calculateEhp();
+        // If total required points exceeds 225 (200 + extra for later items)
+        if (build.manualAssigned.totalPositive() > 250) { // TODO pass this from sonewhere
+            return 0;
+        } else return build.calculateEhp();
     }
+
 
     public static void populateDatabases(){
         itemDatabase = ApiUtils.getItemDatabase();
@@ -235,5 +260,5 @@ public class Main {
 
 /*
 TODO
-
+top ring combinations shoul ingore two of the same eg ring1 & ring2 is the same as ring2 & ring1
  */
