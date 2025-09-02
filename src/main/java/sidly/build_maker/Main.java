@@ -1,42 +1,84 @@
 package sidly.build_maker;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
+import sidly.build_maker.GA.BuildOptimizer;
+import sidly.build_maker.enums.Identification;
 import sidly.build_maker.enums.ItemType;
+import sidly.build_maker.enums.sub_types.AccessoryType;
+import sidly.build_maker.enums.sub_types.ArmourType;
+import sidly.build_maker.enums.sub_types.WeaponType;
+import sidly.build_maker.WynnItem.IdentificationData;
 
 import java.util.*;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class Main {
+
+    public static Map<String, WynnItem> itemDatabase;
+    public static Map<ItemType, Set<WynnItem>> itemsByType = new EnumMap<>(ItemType.class);
+    public static Map<WeaponType, Set<WynnItem>> weaponsBySubType = new EnumMap<>(WeaponType.class);
+    public static Map<ArmourType, Set<WynnItem>> armourBySubType = new EnumMap<>(ArmourType.class);
+    public static Map<AccessoryType, Set<WynnItem>> accessoriesBySubType = new EnumMap<>(AccessoryType.class);
+    public static Map<Identification, Set<WynnItem>> itemsByIdentification = new EnumMap<>(Identification.class);
+
     public static void main(String[] args) {
-        Map<String, ItemApiResponse.Item> itemDatabase = ApiUtils.getItemDatabase();
-        ApiUtils.itemDataBaseUnknownFieldsTracker.printReport();
-        for (String unknownValue : ApiUtils.unknownEnumValues) {
-            System.err.println(unknownValue);
-        }
+        populateDatabases();
 
+        Build testBuild = new Build();
+        testBuild.weapon = itemDatabase.get("Guardian");
+        testBuild.helmet = itemDatabase.get("Heroism");
+        testBuild.chestPlate = itemDatabase.get("Rekkr");
+        testBuild.leggings = itemDatabase.get("Second Wind");
+        testBuild.boots = itemDatabase.get("Statue");
+        testBuild.ring1 = itemDatabase.get("Kaze");
+        testBuild.ring2 = itemDatabase.get("Diamond Solar Ring");
+        testBuild.bracelet = itemDatabase.get("Fortitude");
+        testBuild.necklace = itemDatabase.get("Diamond Solar Necklace");
 
-        //Set<Object> info = getAllOptions(itemDatabase, item -> item);
-        //System.out.println("info: " + info);
-
-        //ItemApiResponse.Item item = itemDatabase.get("Cosmic Visor");
-        //System.out.println(item.internalName + " " + item.requirements.quest);
-
-
-        //Gson gson = new GsonBuilder().setPrettyPrinting().create();
-        //string json = gson.toJson(item);
-        //System.out.println(json);
-
-        //ApiUtils.searchItem("waist");
+        System.out.println(testBuild.calculateEhp());
 
     }
 
+    private static void createBuild() {
+    }
+
+    public static void populateDatabases(){
+        itemDatabase = ApiUtils.getItemDatabase();
+
+        // loop through all items in the database
+        for (WynnItem item : itemDatabase.values()) {
+            ItemType type = item.type;
+
+            // === Fill byType ===
+            itemsByType.computeIfAbsent(type, k -> new HashSet<>()).add(item);
+
+            // === Fill subtype maps ===
+            switch (type) {
+                case ARMOUR -> {
+                    ArmourType armourType = item.armourType;
+                    if (armourType != null) {
+                        armourBySubType.computeIfAbsent(armourType, k -> new HashSet<>()).add(item);
+                    }
+                }
+                case ACCESSORY -> {
+                    AccessoryType accessoryType = item.accessoryType;
+                    if (accessoryType != null) {
+                        accessoriesBySubType.computeIfAbsent(accessoryType, k -> new HashSet<>()).add(item);
+                    }
+                }
+                case WEAPON -> {
+                    WeaponType weaponType = item.weaponType;
+                    if (weaponType != null) {
+                        weaponsBySubType.computeIfAbsent(weaponType, k -> new HashSet<>()).add(item);
+                    }
+                }
+            }
+        }
+    }
     @SuppressWarnings("unchecked")
     public static <T> Set<T> getAllOptions(
-            Map<String, ItemApiResponse.Item> items,
-            java.util.function.Function<ItemApiResponse.Item, ?> mapper) {
+            Map<String, WynnItem> items,
+            java.util.function.Function<WynnItem, ?> mapper) {
 
         return items.values().stream()
                 .map(mapper)
@@ -53,7 +95,7 @@ public class Main {
     }
 
 
-    public static Set<String> searchDB(Map<String, ItemApiResponse.Item> itemDatabase, String query) {
+    public static Set<String> searchDB(Map<String, WynnItem> itemDatabase, String query) {
         Set<String> options = new HashSet<>();
         for (String entry : itemDatabase.keySet()) {
             if (entry.contains(query)) options.add(entry);
@@ -65,5 +107,5 @@ public class Main {
 
 /*
 TODO
-
+class ehp scaling
  */

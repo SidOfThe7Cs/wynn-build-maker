@@ -2,16 +2,14 @@ package sidly.build_maker;
 
 import com.google.gson.*;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.*;
 
 import sidly.build_maker.enums.*;
 import sidly.build_maker.enums.sub_types.*;
-import sidly.build_maker.ItemApiResponse.Item.*;
+import sidly.build_maker.WynnItem.*;
 
-public class ItemDeserializer implements JsonDeserializer<ItemApiResponse.Item> {
+public class ItemDeserializer implements JsonDeserializer<WynnItem> {
     private final Gson delegate;
 
     public ItemDeserializer(Gson delegate) {
@@ -19,10 +17,10 @@ public class ItemDeserializer implements JsonDeserializer<ItemApiResponse.Item> 
     }
 
     @Override
-    public ItemApiResponse.Item deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context) throws JsonParseException {
+    public WynnItem deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context) throws JsonParseException {
         if (!json.isJsonObject()) {
             System.err.println("Expected JSON object for Item, got: " + json);
-            return new ItemApiResponse.Item(); // fallback
+            return new WynnItem(); // fallback
         }
         JsonObject obj = json.getAsJsonObject();
 
@@ -51,9 +49,9 @@ public class ItemDeserializer implements JsonDeserializer<ItemApiResponse.Item> 
             );
 
             // after deserializing
-            ItemApiResponse.Item item = delegate.fromJson(obj, ItemApiResponse.Item.class);
-            ApiUtils.itemDataBaseUnknownFieldsTracker.detectUnknownFields(obj, ItemApiResponse.Item.class, "root", customAdapters);
-            return item;
+            WynnItem wynnItem = delegate.fromJson(obj, WynnItem.class);
+            ApiUtils.itemDataBaseUnknownFieldsTracker.detectUnknownFields(obj, WynnItem.class, "root", customAdapters);
+            return wynnItem;
 
         } catch (JsonSyntaxException e) {
             System.err.println("Failed to parse JSON: " + e.getMessage());

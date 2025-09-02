@@ -14,15 +14,14 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import sidly.build_maker.ItemApiResponse.Item.*;
-import sidly.build_maker.ItemApiResponse.Item.IdentificationData;
+import sidly.build_maker.WynnItem.*;
 import sidly.build_maker.enums.sub_types.*;
 
 public class ApiUtils {
     public static final UnknownFieldTracker itemDataBaseUnknownFieldsTracker = new UnknownFieldTracker();
     public static Set<String> unknownEnumValues = new HashSet<>();
 
-    public static Map<String, ItemApiResponse.Item> getItemDatabase() {
+    public static Map<String, WynnItem> getItemDatabase() {
         try {
 
             HttpClient client = HttpClient.newHttpClient();
@@ -238,8 +237,8 @@ public class ApiUtils {
                     .create();
 
             // create a new gson with a custom deserializer and the custom type adapters
-            Gson gson = new GsonBuilder().registerTypeAdapter(ItemApiResponse.Item.class, new ItemDeserializer(customGson)).create();
-            Type type = new TypeToken<Map<String, ItemApiResponse.Item>>() {}.getType();
+            Gson gson = new GsonBuilder().registerTypeAdapter(WynnItem.class, new ItemDeserializer(customGson)).create();
+            Type type = new TypeToken<Map<String, WynnItem>>() {}.getType();
             return gson.fromJson(response.body(), type);
 
         } catch (IOException | InterruptedException e) {
@@ -248,7 +247,7 @@ public class ApiUtils {
         }
     }
 
-    public static ItemApiResponse.Item searchItem(String name) {
+    public static WynnItem searchItem(String name) {
         try {
             HttpClient client = HttpClient.newHttpClient();
             HttpRequest request = HttpRequest.newBuilder()
