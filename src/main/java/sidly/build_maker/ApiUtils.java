@@ -247,6 +247,36 @@ public class ApiUtils {
         }
     }
 
+    public static void printReport() {
+        System.out.println("=== Unknown Fields Report ===");
+        for (String path : itemDataBaseUnknownFieldsTracker.unknownFields.keySet()) {
+            Set<String> types = itemDataBaseUnknownFieldsTracker.unknownFields.get(path);
+            Set<Object> values = itemDataBaseUnknownFieldsTracker.unknownFieldsValues.getOrDefault(path, Set.of());
+
+            System.err.println("Field: " + path);
+            System.err.println("  Types: " + types);
+
+            if (values.size() < 100) {
+                System.err.println("  Values: " + values);
+            } else {
+                System.err.println("  Values: more than 100 unique values (" + values.size() + " total)");
+            }
+
+            System.err.println();
+        }
+
+
+        System.out.println("=== Unknown Enum Values ===");
+        if (unknownEnumValues.isEmpty()) {
+            System.out.println("  (none)");
+        } else {
+            for (String enumValue : unknownEnumValues) {
+                System.err.println("  " + enumValue);
+            }
+        }
+    }
+
+
     public static WynnItem searchItem(String name) {
         try {
             HttpClient client = HttpClient.newHttpClient();

@@ -43,7 +43,7 @@ public class BuildOptimizer {
         Build build = new Build();
         build.weapon     = chr.get(0).allele();
         build.helmet     = chr.get(1).allele();
-        build.chestPlate = chr.get(2).allele();
+        build.chestplate = chr.get(2).allele();
         build.leggings   = chr.get(3).allele();
         build.boots      = chr.get(4).allele();
         build.ring1      = chr.get(5).allele();
@@ -88,7 +88,7 @@ public class BuildOptimizer {
         Build build = new Build();
         build.weapon     = chr.get(0).allele();
         build.helmet     = chr.get(1).allele();
-        build.chestPlate = chr.get(2).allele();
+        build.chestplate = chr.get(2).allele();
         build.leggings   = chr.get(3).allele();
         build.boots      = chr.get(4).allele();
         build.ring1      = chr.get(5).allele();

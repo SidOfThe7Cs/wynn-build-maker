@@ -65,18 +65,22 @@ public class WynnItem {
     }
 
     public int getDefence() {
-        return getIdentification(Identification.DEFENCE).max
-                + getIdentification(Identification.RAW_DEFENCE).max;
+        return getIdentification(Identification.RAW_DEFENCE).max;
     }
 
     public int getAgility() {
-        return getIdentification(Identification.AGILITY).max
-                + getIdentification(Identification.RAW_AGILITY).max;
+        return getIdentification(Identification.RAW_AGILITY).max;
     }
+
 
     @Override
     public String toString() {
         return this.internalName;
+    }
+
+    public SkillPoints getSkillPointReqs() {
+        if (requirements != null) { return new SkillPoints(requirements.strength, requirements.dexterity, requirements.intelligence, requirements.defence, requirements.agility);
+        } else return new SkillPoints();
     }
 
     // Nested Classes
