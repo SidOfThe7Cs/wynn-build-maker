@@ -56,13 +56,12 @@ public class SkillPoints {
 
     @Override
     public String toString() {
-        return "SkillPoints{" +
-                "strength=" + strength +
-                ", dexterity=" + dexterity +
-                ", intelligence=" + intelligence +
-                ", defence=" + defence +
-                ", agility=" + agility +
-                '}';
+        return "SkillPoints: " +
+                "str=" + strength +
+                ", dex=" + dexterity +
+                ", int=" + intelligence +
+                ", def=" + defence +
+                ", agi=" + agility;
     }
 
 

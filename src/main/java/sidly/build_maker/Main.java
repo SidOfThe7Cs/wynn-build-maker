@@ -1,5 +1,6 @@
 package sidly.build_maker;
 
+import sidly.build_maker.UI.ScreenCreator;
 import sidly.build_maker.enums.Identification;
 import sidly.build_maker.enums.ItemType;
 import sidly.build_maker.enums.sub_types.AccessoryType;
@@ -24,6 +25,8 @@ public class Main {
     public static void main(String[] args) {
         populateDatabases();
 
+        ScreenCreator.createMainScreen();
+        /*
 
         Build testBuild = new Build();
         testBuild.weapon = itemDatabase.get("Guardian");
@@ -43,9 +46,11 @@ public class Main {
         }
 
 
+         */
+
     }
 
-    private static List<Build> createBuild(ValueFunction valueFunc, int perItem, int outputQuantity, WynnItem weapon) {
+    public static List<Build> generateBuild(ValueFunction valueFunc, int perItem, int outputQuantity, WynnItem weapon) {
         Set<WynnItem> topWeapons = getTopItems(itemsByType.get(ItemType.WEAPON), valueFunc, perItem);
         Set<WynnItem> topHelmets = getTopItems(armourBySubType.get(ArmourType.HELMET), valueFunc, perItem);
         Set<WynnItem> topChestplates = getTopItems(armourBySubType.get(ArmourType.CHESTPLATE), valueFunc, perItem);
@@ -261,4 +266,15 @@ public class Main {
 /*
 TODO
 top ring combinations shoul ingore two of the same eg ring1 & ring2 is the same as ring2 & ring1
+asyncg generate ebuild
+powders on weapon
+check for update button
+
+select spell dmg types
+reset build params
+factor in ability tree (test)
+use crafteds
+assume consumable use
+wynnbuilder support
+area in bottom left that shows the currently generating builds and then you can click them once there done to show them in output pane
  */
