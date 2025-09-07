@@ -1,5 +1,6 @@
 package sidly.build_maker;
 
+import sidly.build_maker.build.SkillPoints;
 import sidly.build_maker.enums.*;
 import sidly.build_maker.enums.sub_types.*;
 

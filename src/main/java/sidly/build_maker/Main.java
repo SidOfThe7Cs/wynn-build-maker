@@ -1,11 +1,13 @@
 package sidly.build_maker;
 
 import sidly.build_maker.UI.ScreenCreator;
+import sidly.build_maker.build.*;
 import sidly.build_maker.enums.Identification;
 import sidly.build_maker.enums.ItemType;
 import sidly.build_maker.enums.sub_types.AccessoryType;
 import sidly.build_maker.enums.sub_types.ArmourType;
 import sidly.build_maker.enums.sub_types.WeaponType;
+import sidly.build_maker.wynnBuilder.Encoder;
 
 import java.util.*;
 import java.util.function.BiConsumer;
@@ -24,13 +26,14 @@ public class Main {
 
     public static void main(String[] args) {
         populateDatabases();
+        Encoder.fetchItemIdsFromGithub();
 
         ScreenCreator.createMainScreen();
-        /*
+
 
         Build testBuild = new Build();
-        testBuild.weapon = itemDatabase.get("Guardian");
-        testBuild.helmet = itemDatabase.get("Heroism");
+        testBuild.weapon = itemDatabase.get("Absolution");
+        testBuild.helmet = itemDatabase.get("Brainwash");
         testBuild.chestplate = itemDatabase.get("Soarfae");
         testBuild.leggings = itemDatabase.get("Second Wind");
         testBuild.boots = itemDatabase.get("Statue");
@@ -38,125 +41,42 @@ public class Main {
         testBuild.ring2 = itemDatabase.get("Diamond Solar Ring");
         testBuild.bracelet = itemDatabase.get("Diamond Solar Bracelet");
         testBuild.necklace = itemDatabase.get("Diamond Solar Necklace");
-        testBuild.calculateManualSkillPoints();
-
-        List<Build> builds = createBuild(Main::getEhpValue, 200, 5, itemDatabase.get("Guardian"));
-        for (Build build : builds) {
-            System.out.println(build);
-        }
+        testBuild.calculateManualSkillPoints(true);
 
 
-         */
+        //BuildList builds = generateBuild(Main::getEhpValue, 200, 5, itemDatabase.get("Guardian"));
+        //System.out.println(builds);
+
 
     }
 
-    public static List<Build> generateBuild(ValueFunction valueFunc, int perItem, int outputQuantity, WynnItem weapon) {
-        Set<WynnItem> topWeapons = getTopItems(itemsByType.get(ItemType.WEAPON), valueFunc, perItem);
-        Set<WynnItem> topHelmets = getTopItems(armourBySubType.get(ArmourType.HELMET), valueFunc, perItem);
-        Set<WynnItem> topChestplates = getTopItems(armourBySubType.get(ArmourType.CHESTPLATE), valueFunc, perItem);
-        Set<WynnItem> topLeggings = getTopItems(armourBySubType.get(ArmourType.LEGGINGS), valueFunc, perItem);
-        Set<WynnItem> topBoots = getTopItems(armourBySubType.get(ArmourType.BOOTS), valueFunc, perItem);
-        Set<WynnItem> topRings = getTopItems(accessoriesBySubType.get(AccessoryType.RING), valueFunc, perItem);
-        Set<WynnItem> topBracelets = getTopItems(accessoriesBySubType.get(AccessoryType.BRACELET), valueFunc, perItem);
-        Set<WynnItem> topNecklaces = getTopItems(accessoriesBySubType.get(AccessoryType.NECKLACE), valueFunc, perItem);
+    public static BuildList generateBuild(BuildInfo bI) {
+        List<Pair<Set<WynnItem>, BiConsumer<Build, WynnItem>>> allItemSetters = new ArrayList<>();
+        allItemSetters.add(new Pair<>(getTopItems(itemsByType.get(ItemType.WEAPON), bI.getValueFunc(), bI.getPerItem()), Build::setWeapon));
+        allItemSetters.add(new Pair<>(getTopItems(armourBySubType.get(ArmourType.BOOTS), bI.getValueFunc(), bI.getPerItem()), Build::setBoots));
+        allItemSetters.add(new Pair<>(getTopItems(armourBySubType.get(ArmourType.LEGGINGS), bI.getValueFunc(), bI.getPerItem()), Build::setLeggings));
+        allItemSetters.add(new Pair<>(getTopItems(armourBySubType.get(ArmourType.CHESTPLATE), bI.getValueFunc(), bI.getPerItem()), Build::setChestplate));
+        allItemSetters.add(new Pair<>(getTopItems(armourBySubType.get(ArmourType.HELMET), bI.getValueFunc(), bI.getPerItem()), Build::setHelmet));
+        allItemSetters.add(new Pair<>(getTopItems(accessoriesBySubType.get(AccessoryType.NECKLACE), bI.getValueFunc(), bI.getPerItem()), Build::setNecklace));
+        allItemSetters.add(new Pair<>(getTopItems(accessoriesBySubType.get(AccessoryType.BRACELET), bI.getValueFunc(), bI.getPerItem()), Build::setBracelet));
+        allItemSetters.add(new Pair<>(getTopItems(accessoriesBySubType.get(AccessoryType.RING), bI.getValueFunc(), bI.getPerItem()), Build::setRing2));
+        allItemSetters.add(new Pair<>(getTopItems(accessoriesBySubType.get(AccessoryType.RING), bI.getValueFunc(), bI.getPerItem()), Build::setRing1));
 
-        List<Build> builds = new ArrayList<>();
-        builds.add(new Build(weapon));
-        System.out.println("starting");
+        List<Function<Build, WynnItem>> getters = new ArrayList<>();
+        getters.add(Build::getWeapon);
+        getters.add(Build::getBoots);
+        getters.add(Build::getLeggings);
+        getters.add(Build::getChestplate);
+        getters.add(Build::getHelmet);
+        getters.add(Build::getNecklace);
+        getters.add(Build::getBracelet);
+        getters.add(Build::getRing2);
+        getters.add(Build::getRing1);
 
-        List<Build> builds1 = expand(builds, topBoots, Build::setBoots);
-        builds1 = expand(builds1, topLeggings, Build::setLeggings);
-        builds1 = prune(builds1, valueFunc, perItem);
-        System.out.println("build1");
+        BuildList buildList = new BuildList(new ArrayList<>(List.of(bI.getBuild())));
+        buildList.expendAndPruneAll(bI, allItemSetters, getters);
 
-        List<Build> builds2 = expand(builds, topChestplates, Build::setChestplate);
-        builds2 = expand(builds2, topHelmets, Build::setHelmet);
-        builds2 = prune(builds2, valueFunc, perItem);
-        System.out.println("build2");
-
-        List<Build> builds3 = expand(builds, topNecklaces, Build::setNecklace);
-        builds3 = expand(builds3, topBracelets, Build::setBracelet);
-        builds3 = prune(builds3, valueFunc, perItem);
-        System.out.println("build3");
-
-        List<Build> builds4 = expand(builds, topRings, Build::setRing1);
-        builds4 = expand(builds4, topRings, Build::setRing2);
-        builds4 = prune(builds4, valueFunc, perItem);
-        System.out.println("build4");
-
-
-        List<Build> builds5 = combine(builds1, builds2);
-        builds5 = prune(builds5, valueFunc, perItem * 2);
-        System.out.println("build5");
-
-        List<Build> builds6 = combine(builds3, builds4);
-        builds6 = prune(builds6, valueFunc, perItem * 2);
-        System.out.println("build6");
-
-
-        List<Build> buildsF = combine(builds5, builds6);
-        buildsF = prune(buildsF, valueFunc, outputQuantity);
-
-        return buildsF;
-    }
-
-    private static List<Build> combine(List<Build> a, List<Build> b) {
-        List<Build> combined = new ArrayList<>();
-
-        for (Build buildA : a) {
-            for (Build buildB : b) {
-                Build build = new Build();
-
-                // Merge items from buildA
-                if (buildA.weapon != null)     build.weapon     = buildA.weapon;
-                if (buildA.helmet != null)     build.helmet     = buildA.helmet;
-                if (buildA.chestplate != null) build.chestplate = buildA.chestplate;
-                if (buildA.leggings != null)   build.leggings   = buildA.leggings;
-                if (buildA.boots != null)      build.boots      = buildA.boots;
-                if (buildA.ring1 != null)      build.ring1      = buildA.ring1;
-                if (buildA.ring2 != null)      build.ring2      = buildA.ring2;
-                if (buildA.bracelet != null)   build.bracelet   = buildA.bracelet;
-                if (buildA.necklace != null)   build.necklace   = buildA.necklace;
-
-                // Merge items from buildB (overwrite only if non-null)
-                if (buildB.weapon != null)     build.weapon     = buildB.weapon;
-                if (buildB.helmet != null)     build.helmet     = buildB.helmet;
-                if (buildB.chestplate != null) build.chestplate = buildB.chestplate;
-                if (buildB.leggings != null)   build.leggings   = buildB.leggings;
-                if (buildB.boots != null)      build.boots      = buildB.boots;
-                if (buildB.ring1 != null)      build.ring1      = buildB.ring1;
-                if (buildB.ring2 != null)      build.ring2      = buildB.ring2;
-                if (buildB.bracelet != null)   build.bracelet   = buildB.bracelet;
-                if (buildB.necklace != null)   build.necklace   = buildB.necklace;
-
-                combined.add(build);
-            }
-        }
-
-        return combined;
-    }
-
-
-    private static List<Build> expand(List<Build> current, Set<WynnItem> items, BiConsumer<Build, WynnItem> setter) {
-        List<Build> expanded = new ArrayList<>();
-        for (Build build : current) {
-            for (WynnItem item : items) {
-                Build copy = new Build(build);
-                setter.accept(copy, item);
-                expanded.add(copy);
-            }
-        }
-        return expanded;
-    }
-
-    private static List<Build> prune(List<Build> builds, ValueFunction valueFunc, int perItem) {
-        // Assign manual skill points first
-        builds.forEach(Build::calculateManualSkillPoints);
-
-        return builds.stream()
-                .sorted(Comparator.comparingDouble(valueFunc::getValue).reversed())
-                .limit(perItem)
-                .toList();
+        return buildList;
     }
 
     private static Set<WynnItem> getTopItems(Set<WynnItem> items, ValueFunction valueFunc, int x) {
@@ -190,21 +110,13 @@ public class Main {
     }
 
 
-
-    public static double getEhpValue(Build build) {
-        // If total required points exceeds 225 (200 + extra for later items)
-        if (build.manualAssigned.totalPositive() > 250) { // TODO pass this from sonewhere
-            return 0;
-        } else return build.calculateEhp();
-    }
-
-
     public static void populateDatabases(){
         itemDatabase = ApiUtils.getItemDatabase();
         ApiUtils.printReport();
 
         // loop through all items in the database
         for (WynnItem item : itemDatabase.values()) {
+
             ItemType type = item.type;
 
             // === Fill byType ===
@@ -266,15 +178,21 @@ public class Main {
 /*
 TODO
 top ring combinations shoul ingore two of the same eg ring1 & ring2 is the same as ring2 & ring1
-asyncg generate ebuild
 powders on weapon
 check for update button
-
-select spell dmg types
-reset build params
 factor in ability tree (test)
-use crafteds
+
+
 assume consumable use
+select spell dmg types
+use min value
+
 wynnbuilder support
-area in bottom left that shows the currently generating builds and then you can click them once there done to show them in output pane
+Create 4 different starting points as different as possible so all armours are both a start and an end and then once you build has 3 or less items remain factor in min values
+Override .equals for Build class (and count first the different rings) and filter out duplicates before each prune
+fix progress staying at 100% way to long
+Item banlist
+weapons by subtype option
+add healing as a parameter
+illegal comninations https://github.com/WynnBuilderTools/WynnBuilderTools?tab=readme-ov-file
  */

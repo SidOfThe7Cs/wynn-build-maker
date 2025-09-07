@@ -1,12 +1,15 @@
-package sidly.build_maker;
+package sidly.build_maker.build;
 
+import sidly.build_maker.CalculationUtils;
+import sidly.build_maker.WynnItem;
+import sidly.build_maker.enums.Identification;
 import sidly.build_maker.enums.ItemType;
+import sidly.build_maker.wynnBuilder.Encoder;
 
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
 
-//TODO allow all getters to be called simultainiozly in a stream and only iterate through items once
 public class Build {
     public WynnItem weapon = null;
     public WynnItem boots = null;
@@ -19,8 +22,44 @@ public class Build {
     public WynnItem ring1 = null;
     public SkillPoints manualAssigned = new SkillPoints();
 
-    public void setManualAssigned(SkillPoints manualAssigned) {
-        this.manualAssigned = manualAssigned;
+    public WynnItem getWeapon() {
+        return weapon;
+    }
+
+    public WynnItem getBoots() {
+        return boots;
+    }
+
+    public WynnItem getLeggings() {
+        return leggings;
+    }
+
+    public WynnItem getChestplate() {
+        return chestplate;
+    }
+
+    public WynnItem getHelmet() {
+        return helmet;
+    }
+
+    public WynnItem getNecklace() {
+        return necklace;
+    }
+
+    public WynnItem getBracelet() {
+        return bracelet;
+    }
+
+    public WynnItem getRing2() {
+        return ring2;
+    }
+
+    public WynnItem getRing1() {
+        return ring1;
+    }
+
+    public SkillPoints getManualAssigned() {
+        return manualAssigned;
     }
 
     public void setWeapon(WynnItem weapon) {
@@ -104,6 +143,15 @@ public class Build {
         return SkillPoints.add(bonusSp, manualAssigned);
     }
 
+    public int getIdentification(Identification id) {
+        int total = 0;
+        List<WynnItem> allItems = getAllItems();
+        for (WynnItem item : allItems) {
+            total += item.getIdentification(id).max;
+        }
+        return total;
+    }
+
     public SkillPoints getSkillPointsReqs() {
         List<WynnItem> allItems = getAllItems();
         SkillPoints reqs = new SkillPoints();
@@ -120,34 +168,14 @@ public class Build {
         return reqs;
     }
 
+    public boolean meetsRequirements(boolean guildTome) {
+        SkillPoints reqs = getSkillPointsReqs();
+        SkillPoints real = getRealSkillPoints();
+        int maxPoints = guildTome ? 204 : 200;
+        int pointsNeeded = reqs.totalPositive() - real.totalPositive();
+        if (pointsNeeded > maxPoints) return false;
 
-    public double fitness() {
-        if (!meetsRequirements()) return 0;
-        return calculateEhp();
-    }
 
-    //TODO
-    public boolean meetsRequirements() {
-        int strength = 0, dexterity = 0, intelligence = 0, defence = 0, agility = 0;
-
-        for (WynnItem item : getAllItems()) {
-            if (item.requirements == null) continue;
-            strength     += item.requirements.strength;
-            dexterity    += item.requirements.dexterity;
-            intelligence += item.requirements.intelligence;
-            defence      += item.requirements.defence;
-            agility      += item.requirements.agility;
-        }
-
-        // Build must meet each item's requirements
-        for (WynnItem item : getAllItems()) {
-            if (item.requirements == null) continue;
-            if (strength     < item.requirements.strength) return false;
-            if (dexterity    < item.requirements.dexterity) return false;
-            if (intelligence < item.requirements.intelligence) return false;
-            if (defence      < item.requirements.defence) return false;
-            if (agility      < item.requirements.agility) return false;
-        }
         return true;
     }
 
@@ -171,14 +199,13 @@ public class Build {
         return ehp;
     }
 
-    public void calculateManualSkillPoints() {
+    public void calculateManualSkillPoints(boolean guildTome) {
         SkillPoints reqs   = getSkillPointsReqs();  // points required for items
         SkillPoints realSp = getRealSkillPoints();  // points already granted by items & weapons
 
         // Determine how many points we still need to meet item requirements
         SkillPoints reqToAssign = SkillPoints.subtract(reqs, realSp);
 
-        boolean guildTome = true;
         int remainingTotal = guildTome ? 204 : 200; // max assignable manual points
 
         // Start by clamping each stat to max 100 and reduce remaining total
@@ -230,6 +257,43 @@ public class Build {
         }
     }
 
+    public static Build mergeBuilds(Build buildA, Build buildB) {
+        Build build = new Build();
+
+        // All equipment slots in Build
+        String[] slots = {
+                "weapon", "helmet", "chestplate", "leggings", "boots",
+                "ring1", "ring2", "bracelet", "necklace"
+        };
+
+        try {
+            for (String slot : slots) {
+                var field = Build.class.getDeclaredField(slot);
+                field.setAccessible(true);
+
+                Object itemA = field.get(buildA);
+                Object itemB = field.get(buildB);
+
+                if (itemA != null && itemB != null && !itemA.equals(itemB)) {
+                    throw new IllegalArgumentException(
+                            "Conflict in " + slot + " slot: " + itemA + " vs " + itemB
+                    );
+                }
+
+                Object merged = (itemB != null) ? itemB : itemA;
+                field.set(build, merged);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("Error merging builds", e);
+        }
+
+        return build;
+    }
+
+    public String getWynnbuilderLink() {
+        return "https://wynnbuilder.github.io/builder/#" + Encoder.encodeBuild(this);
+    }
+
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();
@@ -244,6 +308,26 @@ public class Build {
         if (bracelet != null) sb.append("Bracelet: ").append(bracelet.internalName).append("\n");
         if (necklace != null) sb.append("Necklace: ").append(necklace.internalName).append("\n");
         sb.append("Assign ").append(this.manualAssigned).append("\n");
+
+        return sb.toString();
+    }
+
+    public String toStringInline() {
+        StringBuilder sb = new StringBuilder();
+
+        if (weapon != null) sb.append("Weapon: ").append(weapon.internalName).append(", ");
+        if (helmet != null) sb.append("Helmet: ").append(helmet.internalName).append(", ");
+        if (chestplate != null) sb.append("Chestplate: ").append(chestplate.internalName).append(", ");
+        if (leggings != null) sb.append("Leggings: ").append(leggings.internalName).append(", ");
+        if (boots != null) sb.append("Boots: ").append(boots.internalName).append(", ");
+        if (ring1 != null) sb.append("Ring 1: ").append(ring1.internalName).append(", ");
+        if (ring2 != null) sb.append("Ring 2: ").append(ring2.internalName).append(", ");
+        if (bracelet != null) sb.append("Bracelet: ").append(bracelet.internalName).append(", ");
+        if (necklace != null) sb.append("Necklace: ").append(necklace.internalName).append(", ");
+
+        if (!sb.isEmpty()) {
+            sb.setLength(sb.length() - 2); // remove last ", "
+        }
 
         return sb.toString();
     }

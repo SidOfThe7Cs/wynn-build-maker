@@ -4,7 +4,7 @@ import io.jenetics.*;
 import io.jenetics.engine.Engine;
 import io.jenetics.engine.EvolutionResult;
 import io.jenetics.engine.Limits;
-import sidly.build_maker.Build;
+import sidly.build_maker.build.Build;
 import sidly.build_maker.Main;
 import sidly.build_maker.WynnItem;
 
@@ -52,7 +52,7 @@ public class BuildOptimizer {
         build.necklace   = chr.get(8).allele();
 
         try {
-            return build.fitness();
+            return 0;//build.fitness();
         } catch (NullPointerException e) {
             System.err.println("NullPointerException in build.fitness()!");
             System.err.println(build); // print partial build for debugging

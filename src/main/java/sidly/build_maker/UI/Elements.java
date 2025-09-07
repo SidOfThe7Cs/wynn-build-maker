@@ -5,14 +5,12 @@ import sidly.build_maker.enums.Identification;
 import javax.swing.*;
 import javax.swing.text.JTextComponent;
 import java.awt.*;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
-import java.awt.event.KeyAdapter;
-import java.awt.event.KeyEvent;
+import java.awt.event.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 public class Elements {
     // Helper method to create a combo box with common setup
@@ -115,9 +113,11 @@ public class Elements {
         setupDynamicAction(parent, combo, selected -> {
             ParameterSubOption parameterSubOption = ParameterSubOption.valueOf(selected);
             if (parameterSubOption == ParameterSubOption.MAXIMIZE_PERCENT) {
-                return getPercentSelector(); // JSpinner
+                JSpinner percentSelector = getPercentSelector(100, 0, 100, 1);
+                DynamicTooltip.attach(percentSelector, () -> ScreenCreator.extractBuildParameters(parent).getTooltipInfo());
+                return percentSelector;
             } else if (parameterSubOption == ParameterSubOption.MINIMUM_VALUE) {
-                return getValueSelector();   // JSpinner
+                return getIntSelector();   // JSpinner
             }
             return null;
         });
@@ -136,29 +136,30 @@ public class Elements {
         return combo;
     }
 
-    public static JSpinner getPercentSelector() {
-        SpinnerNumberModel model = new SpinnerNumberModel(100, 0, 100, 1);
+    public static JSpinner getPercentSelector(double value, double min, double max, double step) {
+        SpinnerNumberModel model = new SpinnerNumberModel(value, min, max, step);
         JSpinner percentSpinner = new JSpinner(model);
 
-        JSpinner.NumberEditor editor = new JSpinner.NumberEditor(percentSpinner, "#'%'");
+        JSpinner.NumberEditor editor = new JSpinner.NumberEditor(percentSpinner, "#0.00'%'");
         percentSpinner.setEditor(editor);
 
         return percentSpinner;
     }
 
-    public static JSpinner getValueSelector() {
-        SpinnerNumberModel model = new SpinnerNumberModel(0, Integer.MIN_VALUE, Integer.MAX_VALUE, 1);
+    public static JSpinner getIntSelector() {
+        SpinnerNumberModel model = new SpinnerNumberModel(0.0, -1000000, 1000000, 1.0);
         return new JSpinner(model);
     }
 
 
-    static JScrollPane getjScrollPane(JFrame frame) {
-        JTextArea outputArea = new JTextArea();
+    // width and height should be normalized 0-1 for frame width/height percentage
+    static JScrollPane getjScrollPane(JFrame frame, double width, double height) {
+
+        JTextPane outputArea = new JTextPane();
+        outputArea.setContentType("text/html");
         outputArea.setEditable(false);
-        outputArea.setLineWrap(false);
         outputArea.setBackground(Color.DARK_GRAY);
         outputArea.setForeground(Color.WHITE);
-        //outputArea.setFont(new Font("Monospaced", Font.PLAIN, 14));
 
         // Make it scrollable
         JScrollPane scrollPane = new JScrollPane(outputArea);
@@ -166,21 +167,25 @@ public class Elements {
         scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
 
         Dimension frameSize = frame.getSize();
-        scrollPane.setPreferredSize(new Dimension(frameSize.width / 3, frameSize.height));
+        scrollPane.setPreferredSize(new Dimension((int) (frameSize.width * width), (int) (frameSize.height * height)));
 
         frame.addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
                 Dimension size = frame.getSize();
-                scrollPane.setPreferredSize(new Dimension(size.width / 3, size.height));
-                scrollPane.revalidate(); // update layout
+                scrollPane.setPreferredSize(new Dimension(
+                        (int) (size.width * width),
+                        (int) (size.height * height)
+                ));
+                scrollPane.revalidate();
             }
         });
+
 
         return scrollPane;
     }
 
-    public static JComboBox<String> getDropdownBox(List<String> options, String defaultText) {
+    public static JComboBox<String> getDropdownBox(List<String> options, String defaultText, int maxWidth) {
         // Make a copy of options and add defaultText at the top
         List<String> allItems = new ArrayList<>();
         allItems.add(defaultText);
@@ -189,15 +194,6 @@ public class Elements {
         JComboBox<String> comboBox = new JComboBox<>(allItems.toArray(new String[0]));
         comboBox.setEditable(true);
 
-        // make it not become shorter as you search
-        int maxWidth = 0;
-        FontMetrics metrics = comboBox.getFontMetrics(comboBox.getFont());
-        for (int i = 0; i < comboBox.getItemCount(); i++) {
-            String item = comboBox.getItemAt(i);
-            int width = metrics.stringWidth(item);
-            if (width > maxWidth) maxWidth = width;
-        }
-        maxWidth += 30; // padding
         Dimension fixedSize = new Dimension(maxWidth, comboBox.getPreferredSize().height);
         comboBox.setPreferredSize(fixedSize);
         comboBox.setMaximumSize(fixedSize);
@@ -240,5 +236,23 @@ public class Elements {
         });
 
         return comboBox;
+    }
+
+    public static JComboBox<String> getDropdownBox(List<String> options, String defaultText) {
+        List<String> allItems = new ArrayList<>();
+        allItems.add(defaultText);
+        allItems.addAll(options);
+        JComboBox<String> comboBox = new JComboBox<>(allItems.toArray(new String[0]));
+        // make it not become shorter as you search
+        int maxWidth = 0;
+        FontMetrics metrics = comboBox.getFontMetrics(comboBox.getFont());
+        for (int i = 0; i < comboBox.getItemCount(); i++) {
+            String item = comboBox.getItemAt(i);
+            int width = metrics.stringWidth(item);
+            if (width > maxWidth) maxWidth = width;
+        }
+        maxWidth += 30; // padding
+
+        return getDropdownBox(options, defaultText, maxWidth);
     }
 }

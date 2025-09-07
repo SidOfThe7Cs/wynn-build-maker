@@ -1,4 +1,4 @@
-package sidly.build_maker;
+package sidly.build_maker.build;
 
 public class SkillPoints {
 
