@@ -1,12 +1,17 @@
 package sidly.build_maker.build;
 
+import sidly.build_maker.UI.Parameter;
 import sidly.build_maker.UI.ParameterSubOption;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 public record BuildParameterList(List<BuildParameter> buildParameters) {
+
+    public boolean contains(Parameter param) {
+        return buildParameters.stream()
+                .anyMatch(buildParameter -> buildParameter.parameter == param);
+    }
 
     public String getTooltipInfo() {
         // Collect MAXIMIZE_PERCENT parameters
@@ -70,17 +75,17 @@ public record BuildParameterList(List<BuildParameter> buildParameters) {
         }
 
         // Return a ValueFunction that applies all weighted parameters
-        return build -> {
+        return (build, bI) -> {
             double total = 0.0;
             for (Pair<BuildParameter, Double> p : weightedParams) {
                 // get function
-                double paramValue = switch (p.getFirst().parameter) {
-                    case EFFECTIVE_HEALTH -> ValueFunctions.getEhpValue(build);
-                    case MAIN_ATTACK_DAMAGE -> ValueFunctions.getMainAttackValue(build);
-                    case SPELL_DAMAGE -> ValueFunctions.getSpellDamageValue(build);
-                    case IDENTIFICATION -> build.getIdentification(p.getFirst().identification);
+                double paramValue = switch (p.first().parameter) {
+                    case EFFECTIVE_HEALTH -> ValueFunctions.getEhpValue(build, bI);
+                    case MAIN_ATTACK_DAMAGE -> ValueFunctions.getMainAttackValue(build, bI);
+                    case SPELL_DAMAGE -> ValueFunctions.getSpellDamageValue(build, bI);
+                    case IDENTIFICATION -> build.getIdentification(p.first().identification);
                 };
-                total += paramValue * p.getSecond(); // weight values based on percent
+                total += paramValue * p.second(); // weight values based on percent
             }
             return total;
         };

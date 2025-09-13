@@ -80,6 +80,12 @@ public class ScreenCreator {
             JScrollPane outputArea = Elements.getjScrollPane(frame, 0.3, 1);
             frame.add(outputArea, BorderLayout.EAST);
             JTextPane rightSideTextPane = (JTextPane) outputArea.getViewport().getView();
+            rightSideTextPane.addHyperlinkListener(e -> {
+                if (e.getEventType() == HyperlinkEvent.EventType.ACTIVATED) {
+                    Runnable action = linkActions.get(e.getDescription());
+                    if (action != null) action.run();
+                }
+            });
 
             // interactable on screen
             List<String> rings = Main.accessoriesBySubType.get(AccessoryType.RING).stream().map(wynnItem -> wynnItem.internalName).toList();
@@ -186,54 +192,78 @@ public class ScreenCreator {
             generateButton.setAlignmentX(Component.CENTER_ALIGNMENT);
             generateButton.addActionListener(e -> {
                 BuildParameterList buildParameters = extractBuildParameters(paramBox);
+
+                Build buildStart = new Build();
+                buildStart.setWeapon(getSelectedItem(weaponSelector));
+                buildStart.setRing1(getSelectedItem(ring1Selector));
+                buildStart.setRing2(getSelectedItem(ring2Selector));
+                buildStart.setBracelet(getSelectedItem(braceletSelector));
+                buildStart.setNecklace(getSelectedItem(necklaceSelector));
+                buildStart.setHelmet(getSelectedItem(helmetSelector));
+                buildStart.setChestplate(getSelectedItem(chestplateSelector));
+                buildStart.setLeggings(getSelectedItem(leggingsSelector));
+                buildStart.setBoots(getSelectedItem(bootsSelector));
+
+                BuildInfo bI = new BuildInfo.Builder()
+                        .outputQuantity((int) quantityToOutputSelector.getValue())
+                        .perItem((int) quantityPerIterationSelector.getValue())
+                        .guildTome((boolean) getValueFromColumn(checkBoxPanel, 1))
+                        .valueFunc(buildParameters.getValueFunction())
+                        .addBuild(buildStart)
+                        .consumables(extractConsumables(consumableSelectorPanel))
+                        .abilityDamageTypes(new DamageTypes(
+                                (double) getValueFromColumn(elementPanel, 0),
+                                (double) getValueFromColumn(elementPanel, 1),
+                                (double) getValueFromColumn(elementPanel, 2),
+                                (double) getValueFromColumn(elementPanel, 3),
+                                (double) getValueFromColumn(elementPanel, 4),
+                                (double) getValueFromColumn(elementPanel, 5)
+                        ))
+                        .build();
+
+
+                StringBuilder errorPopup = new StringBuilder();
+
                 boolean atLeastOneMaximum = buildParameters.normalizeMaximums();
                 if (!atLeastOneMaximum) {
+                    errorPopup.append("Please select at least one parameter to maximize\n");
+                }
+
+                if (buildParameters.contains(Parameter.SPELL_DAMAGE)) { // TODO melee
+                    if (buildStart.getWeapon() == null) {
+                        errorPopup.append("Please select a weapon\n");
+                    }
+
+                    if (bI.getAbilityDamageTypes().isEmpty()) {
+                        errorPopup.append("Please select ability damage types\n");
+                    }
+                }
+
+                if (!errorPopup.toString().isEmpty()) {
                     JOptionPane.showMessageDialog(
                             frame,
-                            "Please select at least one parameter to maximize",
+                            errorPopup.toString(),
                             "Error",
                             JOptionPane.ERROR_MESSAGE
                     );
                     return;
                 }
 
+                bI.setProgressCallback(progress -> SwingUtilities.invokeLater(() -> {
+                    String text = bottomLeftTextPane.getText();
+                    text = text.replaceAll(
+                            "\\[" + bI.getId() + "]\\s+Generating\\s+build\\s*\\(.*?\\)",
+                            "[" + bI.getId() + "] Generating build (" + progress + ")"
+                    );
+                    bottomLeftTextPane.setText(text);
+                }));
 
-                Build buildStart = new Build();
-                buildStart.weapon = getSelectedItem(weaponSelector);
-                buildStart.ring1 = getSelectedItem(ring1Selector);
-                buildStart.ring2 = getSelectedItem(ring2Selector);
-                buildStart.bracelet = getSelectedItem(braceletSelector);
-                buildStart.necklace = getSelectedItem(necklaceSelector);
-                buildStart.helmet = getSelectedItem(helmetSelector);
-                buildStart.chestplate = getSelectedItem(chestplateSelector);
-                buildStart.leggings = getSelectedItem(leggingsSelector);
-                buildStart.boots = getSelectedItem(bootsSelector);
-
-                BuildInfo buildInfo = new BuildInfo.Builder()
-                        .outputQuantity((int) quantityToOutputSelector.getValue())
-                        .perItem((int) quantityPerIterationSelector.getValue())
-                        .valueFunc(buildParameters.getValueFunction())
-                        .guildTome((boolean) getValueFromColumn(checkBoxPanel, 1))
-                        .addBuild(buildStart)
-                        .consumables(extractConsumables(consumableSelectorPanel))
-                        .build();
-
-                buildInfo.setProgressCallback(progress -> SwingUtilities.invokeLater(() -> {
-                            String text = bottomLeftTextPane.getText();
-                            // Replace the line starting with "[ID] Generating build (..." with updated progress
-                            text = text.replaceAll(
-                                    "\\[" + buildInfo.getId() + "] Generating build \\(.*?\\) ",
-                                    "[" + buildInfo.getId() + "] Generating build (" + progress + ") "
-                            );
-                            bottomLeftTextPane.setText(text);
-                        }));
-
-                appendText(bottomLeftTextPane, "[" + buildInfo.getId() + "] Generating build (0%) ");
+                appendText(bottomLeftTextPane, "[" + bI.getId() + "] Generating build (0%) ");
                 appendClickable(bottomLeftTextPane, "Show", Color.BLUE, () -> {
-                    BuildList buildList = ScreenCreator.allGeneratedBuilds.get(buildInfo.getId());
+                    BuildList buildList = ScreenCreator.allGeneratedBuilds.get(bI.getId());
                     if (buildList != null) {
                         rightSideTextPane.setText("");
-                        appendText(rightSideTextPane, buildList.toString());
+                        appendBuildList(rightSideTextPane, buildList);
                     }
                     else JOptionPane.showMessageDialog(
                             frame,
@@ -242,24 +272,25 @@ public class ScreenCreator {
                             JOptionPane.ERROR_MESSAGE
                     );
                 });
-                appendText(bottomLeftTextPane, "\n" + buildParameters + "\n" + buildInfo + "\n");
+                appendText(bottomLeftTextPane, "\n" + buildParameters + "\n" + bI + "\n");
 
                 // Run the build asynchronously
-                CompletableFuture<BuildList> buildListFuture = AsyncUtils.runAsync(() -> Main.generateBuild(buildInfo));
+                CompletableFuture<BuildList> buildListFuture = AsyncUtils.runAsync(() -> Main.generateBuild(bI));
 
                 // When the build finishes
                 buildListFuture.thenAccept(buildList -> SwingUtilities.invokeLater(() -> {
-                    String buildTime = FormatUtils.formatMillisAsHms(buildList.getTimePassed());
-
-                    for (Build build : buildList.getBuilds()) {
-                        appendText(rightSideTextPane, build.toString());
-                        String link = build.getWynnbuilderLink();
-                        appendClickable(rightSideTextPane, "open in wynnbuilder", Color.BLUE, () -> openWebpage(link));
-                        appendText(rightSideTextPane, "\n\n");
-                    }
-                    appendText(rightSideTextPane,"^^^ Build Finished in " + buildTime + " ^^^\n");
-                    allGeneratedBuilds.put(buildInfo.getId(), buildList);
-                }));
+                    bI.end();
+                    buildList.timeToBuild = FormatUtils.formatMillisAsHms(bI.getTimePassed());
+                    allGeneratedBuilds.put(bI.getId(), buildList);
+                    appendBuildList(rightSideTextPane, buildList);
+                })).exceptionally(ex -> {
+                    // this is called if generateBuild OR thenAccept throws
+                    ex.printStackTrace();
+                    SwingUtilities.invokeLater(() ->
+                            appendText(rightSideTextPane, "ERROR: " + ex.getMessage() + "\n")
+                    );
+                    return null;
+                });
             });
 
 
@@ -327,10 +358,24 @@ public class ScreenCreator {
         }
     }
 
+    private static void appendBuildList(JTextPane textPane, BuildList buildList) {
+
+        List<Build> list = buildList.getBuilds();
+        for (int i = 0; i < list.size(); i++) {
+            Build build = list.get(i);
+            appendText(textPane, (list.size() - i) + ".\n");
+            appendText(textPane, build.toString());
+            String value = String.format("%.2f", build.value);
+            appendText(textPane, "value: " + value + " (eg: ehp if you selected MAXIMIZE ehp 100%)\n");
+            appendClickable(textPane, "open in wynnbuilder", Color.BLUE, () -> openWebpage(build.getWynnbuilderLink()));
+            appendText(textPane, "\n\n");
+        }
+        appendText(textPane,"^^^ Build Finished in " + buildList.timeToBuild + " ^^^\n");
+    }
+
     // Function to open a URL in the default browser
     public static void openWebpage(String url) {
         try {
-            System.out.println("openignoasbofg");
             Desktop.getDesktop().browse(new URI(url));
         } catch (Exception e) {
             e.printStackTrace();
@@ -338,13 +383,24 @@ public class ScreenCreator {
     }
 
     private static WynnItem getSelectedItem(JComboBox<String> comboBox) {
+        Set<String> placeholders = Set.of(
+                "Select ring1...",
+                "Select ring2...",
+                "Select a bracelet...",
+                "Select a necklace...",
+                "Select a helmet...",
+                "Select a chestplate...",
+                "Select leggings...",
+                "Select boots...",
+                "Select a weapon..."
+        );
+
         String selected = (String) comboBox.getSelectedItem();
 
         // If it's the first entry or null, return null
-        if (selected == null || comboBox.getSelectedIndex() == 0) {
+        if (selected == null || placeholders.contains(selected)) {
             return null;
         }
-
         return Main.itemDatabase.get(selected);
     }
 
@@ -388,21 +444,21 @@ public class ScreenCreator {
         // First, calculate the maximum label width
         int maxLabelWidth = 0;
         for (Pair<JComponent, JComponent> item : items) {
-            int width = getMaxTextWidth(item.getFirst(), getText(item.getFirst()));
+            int width = getMaxTextWidth(item.first(), getText(item.first()));
             maxLabelWidth = Math.max(maxLabelWidth, width);
         }
         maxLabelWidth += 10; // add padding
 
 
         for (Pair<JComponent, JComponent> item : items) {
-            JComponent component = item.getSecond();
+            JComponent component = item.second();
 
             JPanel singleElement = new JPanel();
             singleElement.setLayout(new BoxLayout(singleElement, BoxLayout.Y_AXIS));
             singleElement.setAlignmentX(Component.CENTER_ALIGNMENT);
             singleElement.setBackground(Color.BLACK);
 
-            JComponent label = item.getFirst();
+            JComponent label = item.first();
             label.setForeground(Color.WHITE);
             label.setAlignmentX(Component.CENTER_ALIGNMENT);
 
@@ -431,13 +487,13 @@ public class ScreenCreator {
         panel.setBackground(Color.BLACK);
 
         for (Pair<JComponent, JComponent> item : items) {
-            JComponent component = item.getSecond();
+            JComponent component = item.second();
 
             JPanel singleElement = new JPanel();
             singleElement.setLayout(new BoxLayout(singleElement, BoxLayout.Y_AXIS));
             singleElement.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-            JComponent label = item.getFirst();
+            JComponent label = item.first();
             label.setAlignmentX(Component.CENTER_ALIGNMENT);
 
             component.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -507,7 +563,7 @@ public class ScreenCreator {
         return maxWidth;
     }
 
-
+    //takes in the result from getLabeledComponentsPanel
     private static Object getValueFromColumn(JPanel panel, int columnIndex) {
         if (columnIndex < 0 || columnIndex >= panel.getComponentCount()) {
             throw new IllegalArgumentException("Invalid column index: " + columnIndex);

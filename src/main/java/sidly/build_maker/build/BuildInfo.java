@@ -16,7 +16,10 @@ public class BuildInfo {
     private final Build build;
     private Consumer<String> progressCallback;
     private final int id;
-    private List<Pair<Identification, Double>> consumables;
+    private final List<Pair<Identification, Double>> consumables;
+    private final DamageTypes abilityDamageTypes;
+    private final long startTime;
+    private long endTime = 0;
 
     public void setProgressCallback(Consumer<String> progressCallback) {
         this.progressCallback = progressCallback;
@@ -28,8 +31,10 @@ public class BuildInfo {
         return progressCallback;
     }
 
-    public ValueFunction getValueFunc() {
-        return valueFunc;
+    public double getValue(Build build) {
+        double value = valueFunc.getValue(build, this);
+        build.value = value;
+        return value;
     }
 
     public int getPerItem() {
@@ -48,6 +53,18 @@ public class BuildInfo {
         return this.build;
     }
 
+    public DamageTypes getAbilityDamageTypes() {
+        return abilityDamageTypes;
+    }
+
+    public long getTimePassed() {
+        return (endTime == 0) ? System.currentTimeMillis() - startTime : endTime - startTime;
+    }
+
+    public void end() {
+        this.endTime = System.currentTimeMillis();
+    }
+
     public List<Pair<Identification, Double>> getConsumables() {
         return consumables;
     }
@@ -60,6 +77,8 @@ public class BuildInfo {
         this.build = builder.build;
         this.id = idCounter++;
         this.consumables = builder.consumables;
+        this.abilityDamageTypes = builder.abilityDamageTypes;
+        this.startTime = builder.startTime;
     }
     public static class Builder {
         private ValueFunction valueFunc;
@@ -68,6 +87,8 @@ public class BuildInfo {
         private boolean guildTome;
         private Build build;
         private List<Pair<Identification, Double>> consumables;
+        private DamageTypes abilityDamageTypes;
+        private long startTime;
 
         public Builder valueFunc(ValueFunction valueFunc) {
             this.valueFunc = valueFunc;
@@ -99,7 +120,13 @@ public class BuildInfo {
             return this;
         }
 
+        public Builder abilityDamageTypes(DamageTypes dmgTypes) {
+            this.abilityDamageTypes = dmgTypes;
+            return this;
+        }
+
         public BuildInfo build() {
+            this.startTime = System.currentTimeMillis();
             return new BuildInfo(this);
         }
     }
@@ -121,7 +148,7 @@ public class BuildInfo {
             return "[]";
         }
         return consumables.stream()
-                .map(pair -> pair.getFirst() + "=" + pair.getSecond())
+                .map(pair -> pair.first() + "=" + pair.second())
                 .toList()
                 .toString();
     }

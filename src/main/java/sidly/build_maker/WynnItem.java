@@ -6,6 +6,7 @@ import sidly.build_maker.enums.sub_types.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 public class WynnItem {
@@ -79,6 +80,15 @@ public class WynnItem {
     @Override
     public String toString() {
         return this.internalName;
+    }
+
+
+    @Override
+    public boolean equals(Object obj) {
+        if (obj instanceof WynnItem item) {
+            return this.internalName.equals(item.internalName);
+        }
+        return false;
     }
 
     public SkillPoints getSkillPointReqs() {
@@ -175,6 +185,10 @@ public class WynnItem {
         public int min;
         public int max;
         public int raw;
+
+        public int getAverage() {
+            return ((max - min) / 2) + min;
+        }
 
         public IdentificationData() {
             this.min = 0;

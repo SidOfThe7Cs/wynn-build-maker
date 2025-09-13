@@ -41,6 +41,7 @@ public class BuildOptimizer {
         Chromosome<WynnItemGene> chr = gt.chromosome(); // first chromosome
 
         Build build = new Build();
+        /*
         build.weapon     = chr.get(0).allele();
         build.helmet     = chr.get(1).allele();
         build.chestplate = chr.get(2).allele();
@@ -50,6 +51,8 @@ public class BuildOptimizer {
         build.ring2      = chr.get(6).allele();
         build.bracelet   = chr.get(7).allele();
         build.necklace   = chr.get(8).allele();
+
+         */
 
         try {
             return 0;//build.fitness();
@@ -86,6 +89,7 @@ public class BuildOptimizer {
         Chromosome<WynnItemGene> chr = gt.chromosome(); // first chromosome
 
         Build build = new Build();
+        /*
         build.weapon     = chr.get(0).allele();
         build.helmet     = chr.get(1).allele();
         build.chestplate = chr.get(2).allele();
@@ -95,6 +99,8 @@ public class BuildOptimizer {
         build.ring2      = chr.get(6).allele();
         build.bracelet   = chr.get(7).allele();
         build.necklace   = chr.get(8).allele();
+
+         */
 
         System.out.println(build);
     }

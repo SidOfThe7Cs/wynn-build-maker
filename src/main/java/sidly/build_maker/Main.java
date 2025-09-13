@@ -1,5 +1,7 @@
 package sidly.build_maker;
 
+import sidly.build_maker.UI.Parameter;
+import sidly.build_maker.UI.ParameterSubOption;
 import sidly.build_maker.UI.ScreenCreator;
 import sidly.build_maker.build.*;
 import sidly.build_maker.enums.Identification;
@@ -25,42 +27,72 @@ public class Main {
     public static Map<Identification, Set<WynnItem>> itemsByIdentification = new EnumMap<>(Identification.class);
 
     public static void main(String[] args) {
+
         populateDatabases();
         Encoder.fetchItemIdsFromGithub();
 
         ScreenCreator.createMainScreen();
 
+        Build justFatal = new Build();
+        justFatal.setWeapon(itemDatabase.get("Fatal"));
 
         Build testBuild = new Build();
-        testBuild.weapon = itemDatabase.get("Absolution");
-        testBuild.helmet = itemDatabase.get("Brainwash");
-        testBuild.chestplate = itemDatabase.get("Soarfae");
-        testBuild.leggings = itemDatabase.get("Second Wind");
-        testBuild.boots = itemDatabase.get("Statue");
-        testBuild.ring1 = itemDatabase.get("Diamond Solar Ring");
-        testBuild.ring2 = itemDatabase.get("Diamond Solar Ring");
-        testBuild.bracelet = itemDatabase.get("Diamond Solar Bracelet");
-        testBuild.necklace = itemDatabase.get("Diamond Solar Necklace");
-        testBuild.calculateManualSkillPoints(true);
+        testBuild.setWeapon(itemDatabase.get("Fatal"));
+        testBuild.setHelmet(itemDatabase.get("Brainwash"));
+        testBuild.setChestplate(itemDatabase.get("Etiolation"));
+        testBuild.setLeggings(itemDatabase.get("Runebound Chains"));
+        testBuild.setBoots(itemDatabase.get("Slayer"));
+        testBuild.setRing1(itemDatabase.get("Photon"));
+        testBuild.setRing2(itemDatabase.get("Diamond Static Ring"));
+        testBuild.setBracelet(itemDatabase.get("Binding Brace"));
+        testBuild.setNecklace(itemDatabase.get("Necklace of a Thousand Storms"));
 
+        Build testBuild2 = new Build();
+        testBuild2.setWeapon(itemDatabase.get("Fatal"));
+        testBuild2.setHelmet(itemDatabase.get("Brocach"));
+        testBuild2.setChestplate(itemDatabase.get("Bete Noire"));
+        testBuild2.setLeggings(itemDatabase.get("Substratum"));
+        testBuild2.setBoots(itemDatabase.get("Warchief"));
+        testBuild2.setRing1(itemDatabase.get("Diminished"));
+        testBuild2.setRing2(itemDatabase.get("Diamond Fiber Ring"));
+        testBuild2.setBracelet(itemDatabase.get("Vortex Bracer"));
+        testBuild2.setNecklace(itemDatabase.get("Hinterlands"));
 
-        //BuildList builds = generateBuild(Main::getEhpValue, 200, 5, itemDatabase.get("Guardian"));
-        //System.out.println(builds);
+        BuildParameter testParam = new BuildParameter(Parameter.SPELL_DAMAGE, ParameterSubOption.MAXIMIZE_PERCENT, 100);
+        BuildParameterList testParamList = new BuildParameterList(List.of(testParam));
+        BuildInfo testBi = new BuildInfo.Builder()
+                .abilityDamageTypes(new DamageTypes(330,70,0,0,0,0))
+                .addBuild(justFatal)
+                .perItem(200)
+                .outputQuantity(3)
+                .guildTome(true)
+                .valueFunc(testParamList.getValueFunction())
+                .build();
 
+        testBuild.calculateManualSkillPoints(testBi);
+        //testBi.getValue(testBuild);
+        //System.out.println("testBuilds value: " + testBuild.value + " link " + testBuild.getWynnbuilderLink());
+
+        testBuild2.calculateManualSkillPoints(testBi);
+        //testBi.getValue(testBuild2);
+        //System.out.println("testBuild2s value: " + testBuild2.value + " link " + testBuild2.getWynnbuilderLink());
+
+        //testBi.getValue(weaponTest);
+        //System.out.println("Fierce Thunder value: " + weaponTest.value + " link " + weaponTest.getWynnbuilderLink());
 
     }
 
     public static BuildList generateBuild(BuildInfo bI) {
         List<Pair<Set<WynnItem>, BiConsumer<Build, WynnItem>>> allItemSetters = new ArrayList<>();
-        allItemSetters.add(new Pair<>(getTopItems(itemsByType.get(ItemType.WEAPON), bI.getValueFunc(), bI.getPerItem()), Build::setWeapon));
-        allItemSetters.add(new Pair<>(getTopItems(armourBySubType.get(ArmourType.BOOTS), bI.getValueFunc(), bI.getPerItem()), Build::setBoots));
-        allItemSetters.add(new Pair<>(getTopItems(armourBySubType.get(ArmourType.LEGGINGS), bI.getValueFunc(), bI.getPerItem()), Build::setLeggings));
-        allItemSetters.add(new Pair<>(getTopItems(armourBySubType.get(ArmourType.CHESTPLATE), bI.getValueFunc(), bI.getPerItem()), Build::setChestplate));
-        allItemSetters.add(new Pair<>(getTopItems(armourBySubType.get(ArmourType.HELMET), bI.getValueFunc(), bI.getPerItem()), Build::setHelmet));
-        allItemSetters.add(new Pair<>(getTopItems(accessoriesBySubType.get(AccessoryType.NECKLACE), bI.getValueFunc(), bI.getPerItem()), Build::setNecklace));
-        allItemSetters.add(new Pair<>(getTopItems(accessoriesBySubType.get(AccessoryType.BRACELET), bI.getValueFunc(), bI.getPerItem()), Build::setBracelet));
-        allItemSetters.add(new Pair<>(getTopItems(accessoriesBySubType.get(AccessoryType.RING), bI.getValueFunc(), bI.getPerItem()), Build::setRing2));
-        allItemSetters.add(new Pair<>(getTopItems(accessoriesBySubType.get(AccessoryType.RING), bI.getValueFunc(), bI.getPerItem()), Build::setRing1));
+        allItemSetters.add(new Pair<>(getTopItems(itemsByType.get(ItemType.WEAPON), bI), Build::setWeapon));
+        allItemSetters.add(new Pair<>(getTopItems(armourBySubType.get(ArmourType.BOOTS), bI), Build::setBoots));
+        allItemSetters.add(new Pair<>(getTopItems(armourBySubType.get(ArmourType.LEGGINGS), bI), Build::setLeggings));
+        allItemSetters.add(new Pair<>(getTopItems(armourBySubType.get(ArmourType.CHESTPLATE), bI), Build::setChestplate));
+        allItemSetters.add(new Pair<>(getTopItems(armourBySubType.get(ArmourType.HELMET), bI), Build::setHelmet));
+        allItemSetters.add(new Pair<>(getTopItems(accessoriesBySubType.get(AccessoryType.NECKLACE), bI), Build::setNecklace));
+        allItemSetters.add(new Pair<>(getTopItems(accessoriesBySubType.get(AccessoryType.BRACELET), bI), Build::setBracelet));
+        allItemSetters.add(new Pair<>(getTopItems(accessoriesBySubType.get(AccessoryType.RING), bI), Build::setRing2));
+        allItemSetters.add(new Pair<>(getTopItems(accessoriesBySubType.get(AccessoryType.RING), bI), Build::setRing1));
 
         List<Function<Build, WynnItem>> getters = new ArrayList<>();
         getters.add(Build::getWeapon);
@@ -73,39 +105,40 @@ public class Main {
         getters.add(Build::getRing2);
         getters.add(Build::getRing1);
 
+        System.out.println("starting " + bI.getAbilityDamageTypes()); // TODO
         BuildList buildList = new BuildList(new ArrayList<>(List.of(bI.getBuild())));
-        buildList.expendAndPruneAll(bI, allItemSetters, getters);
 
-        return buildList;
+        return buildList.expendAndPruneAllAsync(bI, allItemSetters, getters).join();
+
     }
 
-    private static Set<WynnItem> getTopItems(Set<WynnItem> items, ValueFunction valueFunc, int x) {
+    private static Set<WynnItem> getTopItems(Set<WynnItem> items, BuildInfo bI) {
         return items.stream()
                 .sorted(Comparator.comparingDouble(obj -> {
                     WynnItem item = (WynnItem) obj;
-                    Build build = new Build();
+                    Build build = new Build(bI.getBuild());
                     // assign the correct slot depending on item type
                     switch (item.type) {
-                        case WEAPON -> build.weapon = item;
+                        case WEAPON -> build.setWeapon(item);
                         case ARMOUR -> {
                             switch (item.armourType) {
-                                case HELMET -> build.helmet = item;
-                                case CHESTPLATE -> build.chestplate = item;
-                                case LEGGINGS -> build.leggings = item;
-                                case BOOTS -> build.boots = item;
+                                case HELMET -> build.setHelmet(item);
+                                case CHESTPLATE -> build.setChestplate(item);
+                                case LEGGINGS -> build.setLeggings(item);
+                                case BOOTS -> build.setBoots(item);
                             }
                         }
                         case ACCESSORY -> {
                             switch (item.accessoryType) {
-                                case NECKLACE -> build.necklace = item;
-                                case BRACELET -> build.bracelet = item;
-                                case RING -> build.ring1 = item;
+                                case NECKLACE -> build.setNecklace(item);
+                                case BRACELET -> build.setBracelet(item);
+                                case RING -> build.setRing1(item);
                             }
                         }
                     }
-                    return valueFunc.getValue(build);
+                    return bI.getValue(build);
                 }).reversed())
-                .limit(x)
+                .limit(bI.getPerItem())
                 .collect(Collectors.toCollection(LinkedHashSet::new)); // preserves order
     }
 
@@ -177,22 +210,39 @@ public class Main {
 
 /*
 TODO
-top ring combinations shoul ingore two of the same eg ring1 & ring2 is the same as ring2 & ring1
-powders on weapon
-check for update button
-factor in ability tree (test)
+test values for build you know to check if spell dmg calc is right
+make sure cant go above 150 skill points
+test ehp build again
+optimize solveEquipOrder
+dont assign randomly if everything useful is at 100 just leave unassigned
 
-
-assume consumable use
-select spell dmg types
-use min value
-
-wynnbuilder support
-Create 4 different starting points as different as possible so all armours are both a start and an end and then once you build has 3 or less items remain factor in min values
-Override .equals for Build class (and count first the different rings) and filter out duplicates before each prune
-fix progress staying at 100% way to long
-Item banlist
-weapons by subtype option
-add healing as a parameter
+top ring combinations shoul ingore two of the same eg ring1 & ring2 is the same as ring2 & ring1, Override .equals for Build class (and count first the different rings) and filter out duplicates before each prune
+progress should be a string in buildinfo
 illegal comninations https://github.com/WynnBuilderTools/WynnBuilderTools?tab=readme-ov-file
+
+after its builds run 8 threads and check each singel item if thres a better one
+maybe even each pair (test how long this takes after optimizing skill points)
+
+add to print in bottom left box everything added
+assume consumable use
+use min value (from build parameters check if meets min)
+For level req i need to filter out before getting topItems and add maxskill point function in buildinfo
+Allow mythic option
+
+Probably gonna have to create a new type of TARGET so it doesnt fail to find builds with mins
+Maybe even remove MAXIMIZE and just max it so if theres only one target it maximizes
+Make it so exatly one is maximized
+
+add healing as a parameter
+Mana parameter with -cost reductions and mr and ms and intelligence
+powders on weapon
+Item banlist
+store value associated with build fro reuse?
+List ingredients and there drop data
+manipulate size of gui to always fit area or add multiple tabs
+
+add a brute force option
+
+check for update on launch
+add ability tree support (import from wynnbuild) requires much version controlling :(
  */

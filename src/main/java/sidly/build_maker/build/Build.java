@@ -1,26 +1,37 @@
 package sidly.build_maker.build;
 
-import sidly.build_maker.CalculationUtils;
 import sidly.build_maker.WynnItem;
 import sidly.build_maker.enums.Identification;
 import sidly.build_maker.enums.ItemType;
 import sidly.build_maker.wynnBuilder.Encoder;
 
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 public class Build {
-    public WynnItem weapon = null;
-    public WynnItem boots = null;
-    public WynnItem leggings = null;
-    public WynnItem chestplate = null;
-    public WynnItem helmet = null;
-    public WynnItem necklace = null;
-    public WynnItem bracelet = null;
-    public WynnItem ring2 = null;
-    public WynnItem ring1 = null;
-    public SkillPoints manualAssigned = new SkillPoints();
+    private WynnItem weapon = null;
+    private WynnItem boots = null;
+    private WynnItem leggings = null;
+    private WynnItem chestplate = null;
+    private WynnItem helmet = null;
+    private WynnItem necklace = null;
+    private WynnItem bracelet = null;
+    private WynnItem ring2 = null;
+    private WynnItem ring1 = null;
+    private SkillPoints manualAssigned = new SkillPoints();
+
+    public double value = -2;
+    private SkillPoints spReqs = null;
+
+    public SkillPoints getManualAssigned() {
+        return manualAssigned;
+    }
+
+    public void setManualAssigned(SkillPoints manualAssigned) {
+        this.manualAssigned = manualAssigned;
+    }
 
     public WynnItem getWeapon() {
         return weapon;
@@ -58,89 +69,80 @@ public class Build {
         return ring1;
     }
 
-    public SkillPoints getManualAssigned() {
-        return manualAssigned;
-    }
-
     public void setWeapon(WynnItem weapon) {
         this.weapon = weapon;
+        buildChanged();
     }
 
     public void setBoots(WynnItem boots) {
         this.boots = boots;
+        buildChanged();
     }
 
     public void setChestplate(WynnItem chestplate) {
         this.chestplate = chestplate;
+        buildChanged();
     }
 
     public void setLeggings(WynnItem leggings) {
         this.leggings = leggings;
+        buildChanged();
     }
 
     public void setHelmet(WynnItem helmet) {
         this.helmet = helmet;
+        buildChanged();
     }
 
     public void setNecklace(WynnItem necklace) {
         this.necklace = necklace;
+        buildChanged();
     }
 
     public void setRing2(WynnItem ring2) {
         this.ring2 = ring2;
+        buildChanged();
     }
 
     public void setBracelet(WynnItem bracelet) {
         this.bracelet = bracelet;
+        buildChanged();
     }
 
     public void setRing1(WynnItem ring1) {
         this.ring1 = ring1;
+        buildChanged();
     }
 
-    public Build() {}
+    private void buildChanged(){
+        value = -2;
+        spReqs = null;
+    }
+
+    public Build() {
+    }
 
     public Build(WynnItem weapon) {
         this.weapon = weapon;
     }
 
     public Build(Build other) {
-        this.weapon     = other.weapon;
-        this.boots      = other.boots;
-        this.leggings   = other.leggings;
+        this.weapon = other.weapon;
+        this.boots = other.boots;
+        this.leggings = other.leggings;
         this.chestplate = other.chestplate;
-        this.helmet     = other.helmet;
-        this.necklace   = other.necklace;
-        this.bracelet   = other.bracelet;
-        this.ring1      = other.ring1;
-        this.ring2      = other.ring2;
-        this.manualAssigned = other.manualAssigned;
+        this.helmet = other.helmet;
+        this.necklace = other.necklace;
+        this.bracelet = other.bracelet;
+        this.ring1 = other.ring1;
+        this.ring2 = other.ring2;
+        this.manualAssigned = new SkillPoints(other.manualAssigned);
     }
 
     public List<WynnItem> getAllItems() {
         return Stream.of(weapon, helmet, chestplate, leggings, boots, ring1, ring2, bracelet, necklace)
                 .filter(Objects::nonNull)
                 .toList();
-    }
-
-    public SkillPoints getRealSkillPoints () {
-        List<WynnItem> allItems = getAllItems();
-        SkillPoints bonusSp = new SkillPoints();
-        for (WynnItem item : allItems) {
-            if (item.type == ItemType.ARMOUR || item.type == ItemType.ACCESSORY) {
-                bonusSp.add(item.getBonusSkillPoints());
-            }
-        }
-        return bonusSp;
-    }
-
-    public SkillPoints getAllSkillPoints () {
-        List<WynnItem> allItems = getAllItems();
-        SkillPoints bonusSp = new SkillPoints();
-        for (WynnItem item : allItems) {
-            bonusSp.add(item.getBonusSkillPoints());
-        }
-        return SkillPoints.add(bonusSp, manualAssigned);
     }
 
     public int getIdentification(Identification id) {
@@ -152,143 +154,380 @@ public class Build {
         return total;
     }
 
-    public SkillPoints getSkillPointsReqs() {
+    public SkillPoints getRealSkillPoints() {
         List<WynnItem> allItems = getAllItems();
-        SkillPoints reqs = new SkillPoints();
-
+        SkillPoints bonusSp = new SkillPoints();
         for (WynnItem item : allItems) {
-            SkillPoints itemReqs = item.getSkillPointReqs();
-            reqs.strength   = Math.max(reqs.strength,   itemReqs.strength);
-            reqs.dexterity  = Math.max(reqs.dexterity,  itemReqs.dexterity);
-            reqs.intelligence = Math.max(reqs.intelligence, itemReqs.intelligence);
-            reqs.defence    = Math.max(reqs.defence,    itemReqs.defence);
-            reqs.agility    = Math.max(reqs.agility,    itemReqs.agility);
+            if (item.type == ItemType.ARMOUR || item.type == ItemType.ACCESSORY) {
+                bonusSp.add(item.getBonusSkillPoints());
+            }
         }
-
-        return reqs;
+        return bonusSp;
     }
 
+    public SkillPoints getAllSkillPoints() {
+        List<WynnItem> allItems = getAllItems();
+        SkillPoints bonusSp = new SkillPoints();
+        for (WynnItem item : allItems) {
+            bonusSp.add(item.getBonusSkillPoints());
+        }
+        return SkillPoints.add(bonusSp, manualAssigned);
+    }
+
+    public SkillPoints getSkillPointReqs() {
+        if (spReqs != null) return spReqs;
+        List<String> bestOrder = new ArrayList<>();
+        SkillPoints sp = solveEquipOrder(
+                getAllItems(),
+                new SkillPoints(), // manualAssigned so far
+                new SkillPoints(), // totalSp = manualAssigned + bonuses so far
+                new ArrayList<>(), // current order path
+                bestOrder          // will be filled with best path
+        );
+
+        //System.out.println("Best equip order with manual assignment:");
+        //for (String s : bestOrder) System.out.println(s);
+        //System.out.println(sp + " final determined");
+
+        spReqs = sp;
+        return sp;
+    }
+
+    /**
+     * remaining: items still to consider
+     * manualAssigned: manual points assigned so far (per-stat)
+     * totalSp: manualAssigned + bonuses from equipped items so far
+     * currentOrder: path so far (strings)
+     * resultOrder: out parameter - the best order for this call (filled on return)
+     * <p>
+     * returns: minimal manualAssigned SkillPoints needed to equip all items from `remaining`
+     * and fills resultOrder with the equip order (strings) for that minimal assignment.
+     */
+    private SkillPoints solveEquipOrder(
+            List<WynnItem> remaining,
+            SkillPoints manualAssigned,
+            SkillPoints totalSp,
+            List<String> currentOrder,
+            List<String> resultOrder
+    ) {
+        // Make local mutable copies of lists (don't mutate caller lists)
+        List<WynnItem> newRemaining = new ArrayList<>(remaining);
+        List<String> newOrder = new ArrayList<>(currentOrder);
+
+        boolean equippedSomething = false;
+
+        // Auto-equip any items already satisfied by totalSp (manual+bonuses)
+        for (Iterator<WynnItem> it = newRemaining.iterator(); it.hasNext();) {
+            WynnItem item = it.next();
+            if (totalSp.meets(item.getSkillPointReqs())) {
+                // Add item's bonus to totalSp (note: totalSp is a local variable)
+                totalSp = SkillPoints.add(totalSp, item.getBonusSkillPoints());
+                it.remove();
+                equippedSomething = true;
+                newOrder.add(item.internalName + " -> manualAssigned so far: " + manualAssigned);
+            }
+        }
+
+        // If something got equipped, keep resolving (no new manual assigned yet)
+        if (equippedSomething) {
+            return solveEquipOrder(newRemaining, manualAssigned.copy(), totalSp.copy(), newOrder, resultOrder);
+        }
+
+        // If nothing left, we've got a full equip order — return manualAssigned and the order
+        if (newRemaining.isEmpty()) {
+            resultOrder.clear();
+            resultOrder.addAll(newOrder);
+            return manualAssigned.copy();
+        }
+
+        SkillPoints bestManual = null;
+        List<String> bestOrderLocal = new ArrayList<>();
+
+        // Branch on forcing each locked item next
+        for (WynnItem item : newRemaining) {
+            // compute per-stat delta needed to satisfy this item's requirements given current totalSp
+            SkillPoints req = item.getSkillPointReqs();
+            int needStr = req.strength > 0 ? Math.max(0, req.strength - totalSp.strength) : 0;
+            int needDex = req.dexterity > 0 ? Math.max(0, req.dexterity - totalSp.dexterity) : 0;
+            int needInt = req.intelligence > 0 ? Math.max(0, req.intelligence - totalSp.intelligence) : 0;
+            int needDef = req.defence > 0 ? Math.max(0, req.defence - totalSp.defence) : 0;
+            int needAgi = req.agility > 0 ? Math.max(0, req.agility - totalSp.agility) : 0;
+            SkillPoints needed = new SkillPoints(needStr, needDex, needInt, needDef, needAgi);
+
+
+            // newManual = manualAssigned + needed (only the delta is added)
+            SkillPoints newManual = SkillPoints.add(manualAssigned, needed);
+
+            // newTotal = totalSp + needed (now we have enough to equip the item)
+            SkillPoints newTotal = SkillPoints.add(totalSp, needed);
+
+            // equip the item: add its bonus to totalSp for future items
+            newTotal = SkillPoints.add(newTotal, item.getBonusSkillPoints());
+
+            // prepare next-remaining list and branch order
+            List<WynnItem> remainingAfter = new ArrayList<>(newRemaining);
+            remainingAfter.remove(item);
+
+            List<String> branchOrder = new ArrayList<>(newOrder);
+            branchOrder.add(item.internalName + " -> manualAssigned so far: " + newManual);
+
+            // recursively solve branch, collecting its best order into branchResult
+            List<String> branchResult = new ArrayList<>();
+            SkillPoints candidateManual = solveEquipOrder(remainingAfter, newManual, newTotal, branchOrder, branchResult);
+
+            // candidateManual should never be null, but guard just in case
+            if (candidateManual == null) continue;
+
+            if (bestManual == null || candidateManual.isBetterThan(bestManual)) {
+                bestManual = candidateManual;
+                bestOrderLocal = branchResult;
+            }
+        }
+
+        // propagate the best path up
+        if (bestManual != null) {
+            resultOrder.clear();
+            resultOrder.addAll(bestOrderLocal);
+        }
+        return bestManual;
+    }
+
+
     public boolean meetsRequirements(boolean guildTome) {
-        SkillPoints reqs = getSkillPointsReqs();
-        SkillPoints real = getRealSkillPoints();
+        SkillPoints reqs = getSkillPointReqs();
         int maxPoints = guildTome ? 204 : 200;
-        int pointsNeeded = reqs.totalPositive() - real.totalPositive();
+        int pointsNeeded = reqs.totalPositive();
         if (pointsNeeded > maxPoints) return false;
-
-
         return true;
     }
 
     public double calculateEhp() {
-        int totalHealth = 0;
+        int totalHealth = 5;
 
-        boolean assumeConsu = false;
+        boolean assumeConsu = false; // TODO get from bI
         SkillPoints totalSp = assumeConsu ? SkillPoints.add(getAllSkillPoints(), new SkillPoints(30, 36, 24, 30, 30)) : getAllSkillPoints();
         for (WynnItem item : getAllItems()) totalHealth += item.getHealth();
 
-        double dmgReduction = CalculationUtils.getDamageReduction(totalSp.defence);
-        double dodgeChance  = CalculationUtils.getDodgeChance(totalSp.agility);
+        double dmgReduction = totalSp.getDamageReduction();
+        double dodgeChance = totalSp.getDodgeChance();
 
-        double ehp = totalHealth / (1 - (dmgReduction / 100.0));
+        double dmgReductionFactor = 1 - dmgReduction / 100.0;
+        double dodgeChanceFraction = dodgeChance / 100.0;
+        double dodgeMitigation = 0.9;
 
-        // TODO factor in class ehp scaling (like shaman takes 30% more dmg etc...)
-
-        // Factor in dodge (90% reduction chance)
-        ehp /= (1 - (dodgeChance / 100) * 0.9);
-
-        return ehp;
+        return totalHealth / (
+                (1 - dodgeChanceFraction) * dmgReductionFactor +
+                        dodgeChanceFraction * (1 - dodgeMitigation)
+        );
     }
 
-    public void calculateManualSkillPoints(boolean guildTome) {
-        SkillPoints reqs   = getSkillPointsReqs();  // points required for items
-        SkillPoints realSp = getRealSkillPoints();  // points already granted by items & weapons
+    public void calculateManualSkillPoints(BuildInfo bI) {
+        SkillPoints reqs = getSkillPointReqs();
 
-        // Determine how many points we still need to meet item requirements
-        SkillPoints reqToAssign = SkillPoints.subtract(reqs, realSp);
+        int remainingTotal = bI.isGuildTome() ? 204 : 200; // TODO add level
 
-        int remainingTotal = guildTome ? 204 : 200; // max assignable manual points
-
-        // Start by clamping each stat to max 100 and reduce remaining total
-        int strength  = Math.min(reqToAssign.strength, 100);
+        // Step 1: assign required points, clamped to 100 per stat
+        int strength = Math.min(reqs.strength, 100);
         remainingTotal -= strength;
-
-        int dexterity = Math.min(reqToAssign.dexterity, Math.min(100, remainingTotal));
+        int dexterity = Math.min(reqs.dexterity, Math.min(100, remainingTotal));
         remainingTotal -= dexterity;
-
-        int intelligence = Math.min(reqToAssign.intelligence, Math.min(100, remainingTotal));
+        int intelligence = Math.min(reqs.intelligence, Math.min(100, remainingTotal));
         remainingTotal -= intelligence;
-
-        int defence = Math.min(reqToAssign.defence, Math.min(100, remainingTotal));
+        int defence = Math.min(reqs.defence, Math.min(100, remainingTotal));
         remainingTotal -= defence;
-
-        int agility = Math.min(reqToAssign.agility, Math.min(100, remainingTotal));
+        int agility = Math.min(reqs.agility, Math.min(100, remainingTotal));
         remainingTotal -= agility;
 
-        // Initialize manualAssigned with current assigned points
         manualAssigned = new SkillPoints(strength, dexterity, intelligence, defence, agility);
 
-        // Allocate remaining points optimally, but never exceed 100 per stat
+        if (remainingTotal <= 0) {
+            //System.out.println(manualAssigned + " calculated optimal skill points to be");
+            return;
+        }
+
+        // Binary-like adaptive allocation for all 5 stats
         while (remainingTotal > 0) {
-            SkillPoints originalSp = new SkillPoints(manualAssigned);
+            int chunk = remainingTotal > 20 ? remainingTotal / 4 : remainingTotal > 5 ? 2 : 1;
 
-            int canAddDef = Math.min(100 - manualAssigned.defence, remainingTotal);
-            int canAddAgi = Math.min(100 - manualAssigned.agility, remainingTotal);
+            double baseValue = bI.getValue(this);
 
-            if (canAddDef <= 0 && canAddAgi <= 0) break; // all stats capped
+            // Compute marginal gains for each stat
+            Map<String, Double> gains = new LinkedHashMap<>();
+            Map<String, Integer> maxAddable = new HashMap<>();
 
-            // Try adding 1 point to defence
-            if (canAddDef > 0) manualAssigned.defence += 1;
-            double ehpIfDef = calculateEhp();
-            manualAssigned = new SkillPoints(originalSp); // reset
-
-            // Try adding 1 point to agility
-            if (canAddAgi > 0) manualAssigned.agility += 1;
-            double ehpIfAgi = calculateEhp();
-            manualAssigned = new SkillPoints(originalSp); // reset
-
-            // Apply the better point
-            if (ehpIfDef > ehpIfAgi && canAddDef > 0) {
+            if (manualAssigned.strength < 100) {
+                manualAssigned.strength += 1;
+                gains.put("strength", bI.getValue(this) - baseValue);
+                manualAssigned.strength -= 1;
+                maxAddable.put("strength", Math.min(100 - manualAssigned.strength, remainingTotal));
+            }
+            if (manualAssigned.dexterity < 100) {
+                manualAssigned.dexterity += 1;
+                gains.put("dexterity", bI.getValue(this) - baseValue);
+                manualAssigned.dexterity -= 1;
+                maxAddable.put("dexterity", Math.min(100 - manualAssigned.dexterity, remainingTotal));
+            }
+            if (manualAssigned.intelligence < 100) {
+                manualAssigned.intelligence += 1;
+                gains.put("intelligence", bI.getValue(this) - baseValue);
+                manualAssigned.intelligence -= 1;
+                maxAddable.put("intelligence", Math.min(100 - manualAssigned.intelligence, remainingTotal));
+            }
+            if (manualAssigned.defence < 100) {
                 manualAssigned.defence += 1;
-            } else if (canAddAgi > 0) {
+                gains.put("defence", bI.getValue(this) - baseValue);
+                manualAssigned.defence -= 1;
+                maxAddable.put("defence", Math.min(100 - manualAssigned.defence, remainingTotal));
+            }
+            if (manualAssigned.agility < 100) {
                 manualAssigned.agility += 1;
+                gains.put("agility", bI.getValue(this) - baseValue);
+                manualAssigned.agility -= 1;
+                maxAddable.put("agility", Math.min(100 - manualAssigned.agility, remainingTotal));
             }
 
-            remainingTotal--;
+            if (gains.isEmpty()) break; // all stats capped
+
+            // Pick the stat with highest marginal gain
+            String bestStat = gains.entrySet().stream()
+                    .max(Map.Entry.comparingByValue())
+                    .get()
+                    .getKey();
+
+            int toAdd = Math.min(chunk, maxAddable.get(bestStat));
+            if (toAdd <= 0) break; // safety check
+
+            switch (bestStat) {
+                case "strength" -> manualAssigned.strength += toAdd;
+                case "dexterity" -> manualAssigned.dexterity += toAdd;
+                case "intelligence" -> manualAssigned.intelligence += toAdd;
+                case "defence" -> manualAssigned.defence += toAdd;
+                case "agility" -> manualAssigned.agility += toAdd;
+            }
+
+            remainingTotal -= toAdd;
         }
     }
 
-    public static Build mergeBuilds(Build buildA, Build buildB) {
-        Build build = new Build();
 
-        // All equipment slots in Build
-        String[] slots = {
-                "weapon", "helmet", "chestplate", "leggings", "boots",
-                "ring1", "ring2", "bracelet", "necklace"
-        };
+    public DamageTypesRange getWeaponDmgTypes() {
+        return new DamageTypesRange(
+                getBaseDmgRange(Identification.BASE_DAMAGE),
+                getBaseDmgRange(Identification.BASE_EARTH_DAMAGE),
+                getBaseDmgRange(Identification.BASE_THUNDER_DAMAGE),
+                getBaseDmgRange(Identification.BASE_WATER_DAMAGE),
+                getBaseDmgRange(Identification.BASE_FIRE_DAMAGE),
+                getBaseDmgRange(Identification.BASE_AIR_DAMAGE)
+        ); // TODO include powders
+    }
 
-        try {
-            for (String slot : slots) {
-                var field = Build.class.getDeclaredField(slot);
-                field.setAccessible(true);
+    public DamageTypes getElementPercents(boolean melee) {
+        String mainScaling = "SPELL_DAMAGE";
+        if (melee) mainScaling = "MAIN_ATTACK_DAMAGE";
+        return new DamageTypes(
+                0,
 
-                Object itemA = field.get(buildA);
-                Object itemB = field.get(buildB);
+                getIdentification(Identification.EARTH_DAMAGE)
+                        + getIdentification(Identification.valueOf("EARTH_" + mainScaling))
+                        + getAllSkillPoints().getEarthPercentDamage(),
 
-                if (itemA != null && itemB != null && !itemA.equals(itemB)) {
-                    throw new IllegalArgumentException(
-                            "Conflict in " + slot + " slot: " + itemA + " vs " + itemB
-                    );
+                getIdentification(Identification.THUNDER_DAMAGE)
+                        + getIdentification(Identification.valueOf("THUNDER_" + mainScaling))
+                        + getAllSkillPoints().getThunderPercentDamage(),
+
+                getIdentification(Identification.WATER_DAMAGE)
+                        + getIdentification(Identification.valueOf("WATER_" + mainScaling))
+                        + getAllSkillPoints().getWaterPercentDamage(),
+
+                getIdentification(Identification.FIRE_DAMAGE)
+                        + getIdentification(Identification.valueOf("FIRE_" + mainScaling))
+                        + getAllSkillPoints().getFirePercentDamage(),
+
+                getIdentification(Identification.AIR_DAMAGE)
+                        + getIdentification(Identification.valueOf("AIR_" + mainScaling))
+                        + getAllSkillPoints().getAirPercentDamage()
+        );
+    }
+
+    public DamageTypes getElementRaws(boolean melee) {
+        String mainScaling = "SPELL_DAMAGE";
+        if (melee) mainScaling = "MAIN_ATTACK_DAMAGE";
+        return new DamageTypes(
+                0,
+
+                getIdentification(Identification.RAW_EARTH_DAMAGE)
+                        + getIdentification(Identification.valueOf("RAW_EARTH_" + mainScaling)),
+
+                getIdentification(Identification.RAW_THUNDER_DAMAGE)
+                        + getIdentification(Identification.valueOf("RAW_THUNDER_" + mainScaling)),
+
+                getIdentification(Identification.RAW_WATER_DAMAGE)
+                        + getIdentification(Identification.valueOf("RAW_WATER_" + mainScaling)),
+
+                getIdentification(Identification.RAW_FIRE_DAMAGE)
+                        + getIdentification(Identification.valueOf("RAW_FIRE_" + mainScaling)),
+
+                getIdentification(Identification.RAW_AIR_DAMAGE)
+                        + getIdentification(Identification.valueOf("RAW_AIR_" + mainScaling))
+        );
+    }
+
+    private Pair<Double, Double> getBaseDmgRange(Identification id) {
+        WynnItem.IdentificationData data = weapon.base.get(id);
+        if (data == null) return new Pair<>(0.0, 0.0);
+        return new Pair<>((double) data.min, (double) data.max);
+    }
+
+
+    public static List<Build> mergeBuilds(Build a, Build b) {
+        // Start with one build (copy of a)
+        List<Build> results = new ArrayList<>();
+        results.add(new Build(a));
+        // Map slot names to getters/setters
+        Map<String, BiConsumer<Build, WynnItem>> setters = Map.of(
+                "weapon", (build, item) -> build.weapon = item,
+                "helmet", (build, item) -> build.helmet = item,
+                "chestplate", (build, item) -> build.chestplate = item,
+                "leggings", (build, item) -> build.leggings = item,
+                "boots", (build, item) -> build.boots = item,
+                "ring1", (build, item) -> build.ring1 = item,
+                "ring2", (build, item) -> build.ring2 = item,
+                "bracelet", (build, item) -> build.bracelet = item,
+                "necklace", (build, item) -> build.necklace = item);
+        Map<String, Function<Build, WynnItem>> getters = Map.of(
+                "weapon", build -> build.weapon,
+                "helmet", build -> build.helmet,
+                "chestplate", build -> build.chestplate,
+                "leggings", build -> build.leggings,
+                "boots", build -> build.boots,
+                "ring1", build -> build.ring1,
+                "ring2", build -> build.ring2,
+                "bracelet", build -> build.bracelet,
+                "necklace", build -> build.necklace);
+        for (String slot : setters.keySet()) {
+            WynnItem itemA = getters.get(slot).apply(a);
+            WynnItem itemB = getters.get(slot).apply(b);
+            if (itemA != null && itemB != null && !itemA.equals(itemB)) {
+                // Conflict → duplicate current results with itemB
+                List<Build> newResults = new ArrayList<>();
+                for (Build existing : results) {
+                    Build copy = new Build(existing);
+                    setters.get(slot).accept(copy, itemB);
+                    newResults.add(copy);
                 }
-
-                Object merged = (itemB != null) ? itemB : itemA;
-                field.set(build, merged);
+                results.addAll(newResults);
+            } else if (itemA == null && itemB != null) {
+                // Only b has a value → set it
+                for (Build existing : results) {
+                    setters.get(slot).accept(existing, itemB);
+                }
             }
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException("Error merging builds", e);
         }
-
-        return build;
+        // else: either only a has value or both are equal → nothing to do }
+        return results;
     }
+
+
 
     public String getWynnbuilderLink() {
         return "https://wynnbuilder.github.io/builder/#" + Encoder.encodeBuild(this);

@@ -34,4 +34,10 @@ public class FormatUtils {
         return sb.toString().trim();
     }
 
+    public static String removeNonAscii(String input) {
+        if (input == null) return null;
+        // Keep only ASCII characters (0x00 to 0x7F)
+        return input.replaceAll("[^\\x00-\\x7F]", "");
+    }
+
 }
