@@ -66,7 +66,10 @@ public class WynnItem {
         return base + raw;
     }
 
-    public SkillPoints getBonusSkillPoints() {
+    public SkillPoints getBonusSkillPoints(boolean onlyReal) {
+        if (onlyReal) {
+            if (type == ItemType.WEAPON || allowCraftsman) return new SkillPoints();
+        }
         return new SkillPoints(
                 getIdentification(Identification.RAW_STRENGTH).max,
                 getIdentification(Identification.RAW_DEXTERITY).max,

@@ -1,5 +1,7 @@
 package sidly.build_maker.build;
 
+import sidly.build_maker.enums.StatType;
+
 public class SkillPoints {
 
     public int strength = 0;
@@ -9,6 +11,16 @@ public class SkillPoints {
     public int agility = 0;
 
     public SkillPoints() {
+    }
+
+    public SkillPoints(StatType type, int value) {
+        switch (type) {
+            case STRENGTH -> this.strength = value;
+            case DEXTERITY -> this.dexterity = value;
+            case INTELLIGENCE -> this.intelligence = value;
+            case DEFENCE -> this.defence = value;
+            case AGILITY -> this.agility = value;
+        }
     }
 
     public SkillPoints(int strength, int dexterity, int intelligence, int defence, int agility) {
@@ -41,6 +53,47 @@ public class SkillPoints {
         this.intelligence -= sp.intelligence;
         this.defence -= sp.defence;
         this.agility -= sp.agility;
+    }
+
+    public SkillPoints intersect(SkillPoints other) {
+        return new SkillPoints(
+                Math.min(this.strength, other.strength),
+                Math.min(this.dexterity, other.dexterity),
+                Math.min(this.intelligence, other.intelligence),
+                Math.min(this.defence, other.defence),
+                Math.min(this.agility, other.agility)
+        );
+    }
+
+    public static SkillPoints deficit(SkillPoints required, SkillPoints available) {
+        // only positive deficit counts
+        return new SkillPoints(
+                Math.max(required.strength - available.strength, 0),
+                Math.max(required.dexterity - available.dexterity, 0),
+                Math.max(required.intelligence - available.intelligence, 0),
+                Math.max(required.defence - available.defence, 0),
+                Math.max(required.agility - available.agility, 0)
+        );
+    }
+
+    public static SkillPoints max(SkillPoints minManual, SkillPoints d) {
+        return new SkillPoints(
+                Math.max(minManual.strength, d.strength),
+                Math.max(minManual.dexterity, d.dexterity),
+                Math.max(minManual.intelligence, d.intelligence),
+                Math.max(minManual.defence, d.defence),
+                Math.max(minManual.agility, d.agility)
+        );
+    }
+
+    public SkillPoints maskZeroRequirements(SkillPoints requirements) {
+        return new SkillPoints(
+                requirements.strength == 0 ? 0 : this.strength,
+                requirements.dexterity == 0 ? 0 : this.dexterity,
+                requirements.intelligence == 0 ? 0 : this.intelligence,
+                requirements.defence == 0 ? 0 : this.defence,
+                requirements.agility == 0 ? 0 : this.agility
+        );
     }
 
     public int total() {
@@ -113,6 +166,16 @@ public class SkillPoints {
 
     public SkillPoints copy() {
         return new SkillPoints(this);
+    }
+
+    public SkillPoints clampMin(int value) {
+        return new SkillPoints(
+                Math.max(this.strength, value),
+                Math.max(this.dexterity, value),
+                Math.max(this.intelligence, value),
+                Math.max(this.defence, value),
+                Math.max(this.agility, value)
+        );
     }
 
     @Override
@@ -680,6 +743,16 @@ public class SkillPoints {
             case 149 -> 76.6;
             case 150 -> 76.8;
             default -> 0.0; // Out of range
+        };
+    }
+
+    public int get(StatType stat) {
+        return switch (stat) {
+            case STRENGTH -> this.strength;
+            case DEXTERITY -> this.dexterity;
+            case INTELLIGENCE -> this.intelligence;
+            case DEFENCE -> this.defence;
+            case AGILITY -> this.agility;
         };
     }
 }

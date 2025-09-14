@@ -69,13 +69,17 @@ public class Main {
                 .valueFunc(testParamList.getValueFunction())
                 .build();
 
+        /*
         testBuild.calculateManualSkillPoints(testBi);
-        //testBi.getValue(testBuild);
-        //System.out.println("testBuilds value: " + testBuild.value + " link " + testBuild.getWynnbuilderLink());
+        testBi.getValue(testBuild);
+        System.out.println("testBuilds value: " + testBuild.value + " link " + testBuild.getWynnbuilderLink());
+
 
         testBuild2.calculateManualSkillPoints(testBi);
-        //testBi.getValue(testBuild2);
-        //System.out.println("testBuild2s value: " + testBuild2.value + " link " + testBuild2.getWynnbuilderLink());
+        testBi.getValue(testBuild2);
+        System.out.println("testBuild2s value: " + testBuild2.value + " link " + testBuild2.getWynnbuilderLink());
+
+         */
 
         //testBi.getValue(weaponTest);
         //System.out.println("Fierce Thunder value: " + weaponTest.value + " link " + weaponTest.getWynnbuilderLink());
@@ -215,7 +219,6 @@ make sure cant go above 150 skill points
 test ehp build again
 optimize solveEquipOrder
 dont assign randomly if everything useful is at 100 just leave unassigned
-
 top ring combinations shoul ingore two of the same eg ring1 & ring2 is the same as ring2 & ring1, Override .equals for Build class (and count first the different rings) and filter out duplicates before each prune
 progress should be a string in buildinfo
 illegal comninations https://github.com/WynnBuilderTools/WynnBuilderTools?tab=readme-ov-file

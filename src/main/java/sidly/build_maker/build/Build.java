@@ -3,6 +3,7 @@ package sidly.build_maker.build;
 import sidly.build_maker.WynnItem;
 import sidly.build_maker.enums.Identification;
 import sidly.build_maker.enums.ItemType;
+import sidly.build_maker.enums.StatType;
 import sidly.build_maker.wynnBuilder.Encoder;
 
 import java.util.*;
@@ -158,23 +159,156 @@ public class Build {
         List<WynnItem> allItems = getAllItems();
         SkillPoints bonusSp = new SkillPoints();
         for (WynnItem item : allItems) {
-            if (item.type == ItemType.ARMOUR || item.type == ItemType.ACCESSORY) {
-                bonusSp.add(item.getBonusSkillPoints());
-            }
+            bonusSp.add(item.getBonusSkillPoints(true));
         }
         return bonusSp;
     }
 
     public SkillPoints getAllSkillPoints() {
-        List<WynnItem> allItems = getAllItems();
+        List<WynnItem> allItems =  getAllItems();
         SkillPoints bonusSp = new SkillPoints();
         for (WynnItem item : allItems) {
-            bonusSp.add(item.getBonusSkillPoints());
+            bonusSp.add(item.getBonusSkillPoints(false));
         }
         return SkillPoints.add(bonusSp, manualAssigned);
     }
 
     public SkillPoints getSkillPointReqs() {
+        if (spReqs != null) return spReqs;
+        List<WynnItem> items = getAllItems();
+        SkillPoints toAssign = new SkillPoints();
+        SkillPoints bonus = new SkillPoints();
+
+        // add the bonus's from items that do not require that stat
+        for (WynnItem item : items) {
+            SkillPoints reqs = item.getSkillPointReqs();
+
+            for (StatType stat : StatType.values()) {
+                int req = reqs.get(stat);
+                int give = item.getBonusSkillPoints(true).get(stat);
+
+                if (give > 0 && req == 0) {
+                    bonus.add(new SkillPoints(stat, give));
+                }
+                if (give < 0) bonus.add(new SkillPoints(stat, give)); // negatives get ignored later so just do it here
+            }
+        }
+
+        for (StatType stat : StatType.values()) {
+            // sort items by this stat's requirement ASCENDING
+            List<WynnItem> sorted = new ArrayList<>(items);
+            sorted.sort(Comparator.comparingInt(a -> a.getSkillPointReqs().get(stat)));
+
+            int currentReq = -1;
+            List<WynnItem> sameReqGroup = new ArrayList<>();
+
+            for (WynnItem item : sorted) {
+                int req = item.getSkillPointReqs().get(stat);
+                if (req <= 0) continue;
+
+                if (req != currentReq && !sameReqGroup.isEmpty()) {
+                    // process the previous group
+                    SkillPoints neededReq = new SkillPoints(stat, currentReq);
+                    SkillPoints alreadyAssigned = new SkillPoints(stat, toAssign.get(stat));
+                    SkillPoints alreadyCoveredByBonus = new SkillPoints(stat, bonus.get(stat));
+
+                    SkillPoints totalCovered = SkillPoints.add(alreadyAssigned, alreadyCoveredByBonus);
+                    SkillPoints delta = SkillPoints.subtract(neededReq, totalCovered).clampMin(0);
+
+                    toAssign.add(delta);
+
+                    // now apply all bonuses from that group
+                    for (WynnItem gItem : sameReqGroup) {
+                        bonus.add(new SkillPoints(stat, gItem.getBonusSkillPoints(true).get(stat)));
+                    }
+
+                    sameReqGroup.clear();
+                }
+
+                currentReq = req;
+                sameReqGroup.add(item);
+            }
+
+            // process the last group
+            if (!sameReqGroup.isEmpty()) {
+                SkillPoints neededReq = new SkillPoints(stat, currentReq);
+                SkillPoints alreadyAssigned = new SkillPoints(stat, toAssign.get(stat));
+                SkillPoints alreadyCoveredByBonus = new SkillPoints(stat, bonus.get(stat));
+
+                SkillPoints totalCovered = SkillPoints.add(alreadyAssigned, alreadyCoveredByBonus);
+                SkillPoints delta = SkillPoints.subtract(neededReq, totalCovered).clampMin(0);
+
+                toAssign.add(delta);
+
+                for (WynnItem gItem : sameReqGroup) {
+                    bonus.add(new SkillPoints(stat, gItem.getBonusSkillPoints(true).get(stat)));
+                }
+            }
+        }
+        spReqs = toAssign;
+        return toAssign;
+
+        /*
+        --- this implementation fails in times like if 2 items both require 80 str and give 20str it will be 20 to low ---
+        (also it does know when an item has a req of 0 it means no req, it tries to raise all to 0)
+
+        List<WynnItem> keyItems = new ArrayList<>();
+        for (StatType stat : StatType.values()) {
+            // sort items by this stat's requirement descending
+            List<WynnItem> sorted = new ArrayList<>(items);
+            sorted.sort((a, b) -> Integer.compare(
+                    b.getSkillPointReqs().get(stat),
+                    a.getSkillPointReqs().get(stat)
+            ));
+
+            int currentMax = -1;
+            for (WynnItem item : sorted) {
+                int req = item.getSkillPointReqs().get(stat);
+                if (req <= 0) continue; // skip items with no requirement in this stat
+
+                if (currentMax == -1) {
+                    // always take the top requirement item
+                    keyItems.add(item);
+                    currentMax = req;
+                } else {
+                    // only add if its requirment + bonus is more than the highest req in the build
+                    // if its less this means that we can equip that item and count its points toward itself because we will need to assign that many points anyway
+                    if (req + item.getBonusSkillPoints(true).get(stat) > currentMax) {
+                        keyItems.add(item);
+                        currentMax = req; // update max
+                    }
+                }
+            }
+        }
+
+        SkillPoints manuallyAssigned = new SkillPoints();
+        List<WynnItem> equipped = new ArrayList<>(items); // create mutable list
+        equipped.removeAll(keyItems);                      // remove key items
+
+        SkillPoints totalReqs = new SkillPoints();
+        SkillPoints totalBonus = new SkillPoints();
+        for (WynnItem item : equipped) {
+            totalReqs = SkillPoints.max(totalReqs, item.getSkillPointReqs());
+            totalBonus.add(item.getBonusSkillPoints(true));
+        }
+        SkillPoints diff = SkillPoints.subtract(totalReqs, totalBonus).clampMin(0);
+        manuallyAssigned.add(diff);
+
+
+
+        System.out.println(keyItems);
+        List<String> bestOrder = new ArrayList<>();
+        SkillPoints finalSp = solveEquipOrder(keyItems, manuallyAssigned, SkillPoints.add(totalBonus, manuallyAssigned), new ArrayList<>(), bestOrder);
+        System.out.println(finalSp + " final sp from optimized function");
+        spReqs = finalSp;
+        return finalSp;
+
+         */
+    }
+
+
+    public SkillPoints getSkillPointReqsBruteForce() {
+        //--- this implementation is flawless afaik, but it's slow as balls ---
         if (spReqs != null) return spReqs;
         List<String> bestOrder = new ArrayList<>();
         SkillPoints sp = solveEquipOrder(
@@ -221,7 +355,7 @@ public class Build {
             WynnItem item = it.next();
             if (totalSp.meets(item.getSkillPointReqs())) {
                 // Add item's bonus to totalSp (note: totalSp is a local variable)
-                totalSp = SkillPoints.add(totalSp, item.getBonusSkillPoints());
+                totalSp = SkillPoints.add(totalSp, item.getBonusSkillPoints(true));
                 it.remove();
                 equippedSomething = true;
                 newOrder.add(item.internalName + " -> manualAssigned so far: " + manualAssigned);
@@ -262,7 +396,7 @@ public class Build {
             SkillPoints newTotal = SkillPoints.add(totalSp, needed);
 
             // equip the item: add its bonus to totalSp for future items
-            newTotal = SkillPoints.add(newTotal, item.getBonusSkillPoints());
+            newTotal = SkillPoints.add(newTotal, item.getBonusSkillPoints(true));
 
             // prepare next-remaining list and branch order
             List<WynnItem> remainingAfter = new ArrayList<>(newRemaining);
