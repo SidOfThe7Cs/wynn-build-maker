@@ -88,22 +88,22 @@ public class ScreenCreator {
             });
 
             // interactable on screen
-            List<String> rings = Main.accessoriesBySubType.get(AccessoryType.RING).stream().map(wynnItem -> wynnItem.internalName).toList();
+            List<String> rings = Main.accessoriesBySubType.get(AccessoryType.RING).stream().map(wynnItem -> wynnItem.name).toList();
             JComboBox<String> ring1Selector = Elements.getDropdownBox(rings, "Select ring1...");
             JComboBox<String> ring2Selector = Elements.getDropdownBox(rings, "Select ring2...");
-            List<String> bracelets = Main.accessoriesBySubType.get(AccessoryType.BRACELET).stream().map(wynnItem -> wynnItem.internalName).toList();
+            List<String> bracelets = Main.accessoriesBySubType.get(AccessoryType.BRACELET).stream().map(wynnItem -> wynnItem.name).toList();
             JComboBox<String> braceletSelector = Elements.getDropdownBox(bracelets, "Select a bracelet...");
-            List<String> necklaces = Main.accessoriesBySubType.get(AccessoryType.NECKLACE).stream().map(wynnItem -> wynnItem.internalName).toList();
+            List<String> necklaces = Main.accessoriesBySubType.get(AccessoryType.NECKLACE).stream().map(wynnItem -> wynnItem.name).toList();
             JComboBox<String> necklaceSelector = Elements.getDropdownBox(necklaces, "Select a necklace...");
-            List<String> helmets = Main.armourBySubType.get(ArmourType.HELMET).stream().map(wynnItem -> wynnItem.internalName).toList();
+            List<String> helmets = Main.armourBySubType.get(ArmourType.HELMET).stream().map(wynnItem -> wynnItem.name).toList();
             JComboBox<String> helmetSelector = Elements.getDropdownBox(helmets, "Select a helmet...");
-            List<String> chestplates = Main.armourBySubType.get(ArmourType.CHESTPLATE).stream().map(wynnItem -> wynnItem.internalName).toList();
+            List<String> chestplates = Main.armourBySubType.get(ArmourType.CHESTPLATE).stream().map(wynnItem -> wynnItem.name).toList();
             JComboBox<String> chestplateSelector = Elements.getDropdownBox(chestplates, "Select a chestplate...");
-            List<String> leggings = Main.armourBySubType.get(ArmourType.LEGGINGS).stream().map(wynnItem -> wynnItem.internalName).toList();
+            List<String> leggings = Main.armourBySubType.get(ArmourType.LEGGINGS).stream().map(wynnItem -> wynnItem.name).toList();
             JComboBox<String> leggingsSelector = Elements.getDropdownBox(leggings, "Select leggings...");
-            List<String> boots = Main.armourBySubType.get(ArmourType.BOOTS).stream().map(wynnItem -> wynnItem.internalName).toList();
+            List<String> boots = Main.armourBySubType.get(ArmourType.BOOTS).stream().map(wynnItem -> wynnItem.name).toList();
             JComboBox<String> bootsSelector = Elements.getDropdownBox(boots, "Select boots...");
-            List<String> weapons = Main.itemsByType.get(ItemType.WEAPON).stream().map(wynnItem -> wynnItem.internalName).toList();
+            List<String> weapons = Main.itemsByType.get(ItemType.WEAPON).stream().map(wynnItem -> wynnItem.name).toList();
             JComboBox<String> weaponSelector = Elements.getDropdownBox(weapons, "Select a weapon...");
 
             JPanel armorAndAccessoryPanel = new JPanel();
@@ -208,7 +208,7 @@ public class ScreenCreator {
                         .outputQuantity((int) quantityToOutputSelector.getValue())
                         .perItem((int) quantityPerIterationSelector.getValue())
                         .guildTome((boolean) getValueFromColumn(checkBoxPanel, 1))
-                        .valueFunc(buildParameters.getValueFunction())
+                        .paramList(buildParameters)
                         .addBuild(buildStart)
                         .consumables(extractConsumables(consumableSelectorPanel))
                         .abilityDamageTypes(new DamageTypes(
@@ -224,7 +224,7 @@ public class ScreenCreator {
 
                 StringBuilder errorPopup = new StringBuilder();
 
-                boolean atLeastOneMaximum = buildParameters.normalizeMaximums();
+                boolean atLeastOneMaximum = buildParameters.getMax() != null;
                 if (!atLeastOneMaximum) {
                     errorPopup.append("Please select at least one parameter to maximize\n");
                 }

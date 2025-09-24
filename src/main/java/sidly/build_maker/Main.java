@@ -36,38 +36,63 @@ public class Main {
         Build justFatal = new Build();
         justFatal.setWeapon(itemDatabase.get("Fatal"));
 
+        Build justReso = new Build();
+        justReso.setWeapon(itemDatabase.get("Resonance"));
+
+        Build justMonster = new Build();
+        justMonster.setWeapon(itemDatabase.get("Monster"));
+
         Build testBuild = new Build();
-        testBuild.setWeapon(itemDatabase.get("Fatal"));
-        testBuild.setHelmet(itemDatabase.get("Brainwash"));
-        testBuild.setChestplate(itemDatabase.get("Etiolation"));
-        testBuild.setLeggings(itemDatabase.get("Runebound Chains"));
-        testBuild.setBoots(itemDatabase.get("Slayer"));
-        testBuild.setRing1(itemDatabase.get("Photon"));
-        testBuild.setRing2(itemDatabase.get("Diamond Static Ring"));
-        testBuild.setBracelet(itemDatabase.get("Binding Brace"));
-        testBuild.setNecklace(itemDatabase.get("Necklace of a Thousand Storms"));
+        testBuild.setWeapon(itemDatabase.get("Monster"));
+        testBuild.setHelmet(itemDatabase.get("Conflagrate"));
+        testBuild.setChestplate(itemDatabase.get("Ornate Shadow Garb"));
+        testBuild.setLeggings(itemDatabase.get("Flummox"));
+        testBuild.setBoots(itemDatabase.get("Crusade Sabatons"));
+        testBuild.setRing1(itemDatabase.get("Intensity"));
+        testBuild.setRing2(itemDatabase.get("Hellion"));
+        testBuild.setBracelet(itemDatabase.get("Dupliblaze"));
+        testBuild.setNecklace(itemDatabase.get("Diamond Solar Necklace"));
 
         Build testBuild2 = new Build();
-        testBuild2.setWeapon(itemDatabase.get("Fatal"));
-        testBuild2.setHelmet(itemDatabase.get("Brocach"));
-        testBuild2.setChestplate(itemDatabase.get("Bete Noire"));
-        testBuild2.setLeggings(itemDatabase.get("Substratum"));
-        testBuild2.setBoots(itemDatabase.get("Warchief"));
-        testBuild2.setRing1(itemDatabase.get("Diminished"));
-        testBuild2.setRing2(itemDatabase.get("Diamond Fiber Ring"));
-        testBuild2.setBracelet(itemDatabase.get("Vortex Bracer"));
-        testBuild2.setNecklace(itemDatabase.get("Hinterlands"));
+        testBuild2.setWeapon(itemDatabase.get("Monster"));
+        testBuild2.setHelmet(itemDatabase.get("Brainwash"));
+        testBuild2.setChestplate(itemDatabase.get("Cannonade"));
+        testBuild2.setLeggings(itemDatabase.get("Flummox"));
+        testBuild2.setBoots(itemDatabase.get("Crusade Sabatons"));
+        testBuild2.setRing1(itemDatabase.get("Intensity"));
+        testBuild2.setRing2(itemDatabase.get("Downfall"));
+        testBuild2.setBracelet(itemDatabase.get("Enmity"));
+        testBuild2.setNecklace(itemDatabase.get("Simulacrum"));
 
-        BuildParameter testParam = new BuildParameter(Parameter.SPELL_DAMAGE, ParameterSubOption.MAXIMIZE_PERCENT, 100);
+        Build testBuild3 = new Build();
+        testBuild3.setWeapon(itemDatabase.get("Resonance"));
+        //testBuild3.setHelmet(itemDatabase.get("Brocach"));
+        //testBuild3.setChestplate(itemDatabase.get("Bete Noire"));
+        //testBuild3.setLeggings(itemDatabase.get("Substratum"));
+        //testBuild3.setBoots(itemDatabase.get("Warchief"));
+        //testBuild3.setRing1(itemDatabase.get("Diminished"));
+        testBuild3.setRing2(itemDatabase.get("Diamond Hydro Ring"));
+        //testBuild3.setBracelet(itemDatabase.get("Vortex Bracer"));
+        //testBuild3.setNecklace(itemDatabase.get("Hinterlands"));
+
+        BuildParameter testParam = new BuildParameter(Parameter.SPELL_DAMAGE, ParameterSubOption.MAXIMIZE_PERCENT, 6000);
+        BuildParameter testParam2 = new BuildParameter(Parameter.IDENTIFICATION, Identification.WALK_SPEED, ParameterSubOption.MINIMUM_VALUE, 10);
         BuildParameterList testParamList = new BuildParameterList(List.of(testParam));
         BuildInfo testBi = new BuildInfo.Builder()
-                .abilityDamageTypes(new DamageTypes(330,70,0,0,0,0))
-                .addBuild(justFatal)
+                .abilityDamageTypes(new DamageTypes(90,0,10,10,0,10))
+                .addBuild(justMonster)
                 .perItem(200)
                 .outputQuantity(3)
                 .guildTome(true)
-                .valueFunc(testParamList.getValueFunction())
+                .paramList(testParamList)
                 .build();
+
+
+        //System.out.println("value: " + testBi.getValue(testBuild));
+        //System.out.println("value (sugvon's): " + testBi.getValue(testBuild2));
+
+        //justReso.calculateManualSkillPoints(testBi);
+        //System.out.println(justReso);
 
         /*
         testBuild.calculateManualSkillPoints(testBi);
@@ -109,7 +134,7 @@ public class Main {
         getters.add(Build::getRing2);
         getters.add(Build::getRing1);
 
-        System.out.println("starting " + bI.getAbilityDamageTypes()); // TODO
+        //System.out.println("starting " + bI.getAbilityDamageTypes()); // TODO
         BuildList buildList = new BuildList(new ArrayList<>(List.of(bI.getBuild())));
 
         return buildList.expendAndPruneAllAsync(bI, allItemSetters, getters).join();
@@ -117,42 +142,34 @@ public class Main {
     }
 
     private static Set<WynnItem> getTopItems(Set<WynnItem> items, BuildInfo bI) {
-        return items.stream()
-                .sorted(Comparator.comparingDouble(obj -> {
-                    WynnItem item = (WynnItem) obj;
-                    Build build = new Build(bI.getBuild());
-                    // assign the correct slot depending on item type
-                    switch (item.type) {
-                        case WEAPON -> build.setWeapon(item);
-                        case ARMOUR -> {
-                            switch (item.armourType) {
-                                case HELMET -> build.setHelmet(item);
-                                case CHESTPLATE -> build.setChestplate(item);
-                                case LEGGINGS -> build.setLeggings(item);
-                                case BOOTS -> build.setBoots(item);
-                            }
-                        }
-                        case ACCESSORY -> {
-                            switch (item.accessoryType) {
-                                case NECKLACE -> build.setNecklace(item);
-                                case BRACELET -> build.setBracelet(item);
-                                case RING -> build.setRing1(item);
-                            }
-                        }
-                    }
-                    return bI.getValue(build);
-                }).reversed())
-                .limit(bI.getPerItem())
-                .collect(Collectors.toCollection(LinkedHashSet::new)); // preserves order
-    }
 
+        Map<Build, WynnItem> itemsAdded = new HashMap<>();
+        for (WynnItem item : items) {
+            Build build = new Build(bI.getBuild()).addItem(item);
+            itemsAdded.put(build, item);
+        }
+
+        Set<WynnItem> topItems = new HashSet<>();
+
+        // max values
+        itemsAdded.keySet().stream()
+                .sorted(Comparator.comparingDouble(bI::getValue).reversed())
+                .limit(bI.getPerItem())
+                .map(itemsAdded::get)
+                .forEach(topItems::add);
+
+
+        return topItems;
+    }
 
     public static void populateDatabases(){
         itemDatabase = ApiUtils.getItemDatabase();
         ApiUtils.printReport();
 
         // loop through all items in the database
-        for (WynnItem item : itemDatabase.values()) {
+        for (Map.Entry<String, WynnItem> entry : itemDatabase.entrySet()) {
+            WynnItem item = entry.getValue();
+            item.name = entry.getKey();
 
             ItemType type = item.type;
 
@@ -214,37 +231,41 @@ public class Main {
 
 /*
 TODO
-test values for build you know to check if spell dmg calc is right
-make sure cant go above 150 skill points
-test ehp build again
-optimize solveEquipOrder
-dont assign randomly if everything useful is at 100 just leave unassigned
-top ring combinations shoul ingore two of the same eg ring1 & ring2 is the same as ring2 & ring1, Override .equals for Build class (and count first the different rings) and filter out duplicates before each prune
-progress should be a string in buildinfo
-illegal comninations https://github.com/WynnBuilderTools/WynnBuilderTools?tab=readme-ov-file
+test the "good" monster build to see if my spell dmg calc is the issue
+the forumla needs to do something different about items with large walk speed values also check what getTopITems does
+ok so we need to check the ratios of every requirment and ajust them realitive to each other not just blindly inflate them
+also check if the RAW_SKILLPOINT param we add gets bonus point that arnt real o rnot
 
+fix progress display (the first one breaks on checking final builds and the further ones should show "starting pairs 2/4 attempt-2" instead of 6/4
+check what happens if min reqs are over-met
+change left pane to hold objects
+need a way to force cancel
+
+maybe "non-linear" would help
 after its builds run 8 threads and check each singel item if thres a better one
-maybe even each pair (test how long this takes after optimizing skill points)
+recheck if check for better was true
+color output and have it output ehp + anything you input as a param
 
-add to print in bottom left box everything added
 assume consumable use
-use min value (from build parameters check if meets min)
 For level req i need to filter out before getting topItems and add maxskill point function in buildinfo
 Allow mythic option
+async getTopItems
 
 Probably gonna have to create a new type of TARGET so it doesnt fail to find builds with mins
-Maybe even remove MAXIMIZE and just max it so if theres only one target it maximizes
 Make it so exatly one is maximized
 
+in important info mention that "dps" values like blood sorrow are not the saem as per tick
+Make .max private and make a function getIdPercent(int) p
+add crafteds
 add healing as a parameter
 Mana parameter with -cost reductions and mr and ms and intelligence
-powders on weapon
 Item banlist
-store value associated with build fro reuse?
 List ingredients and there drop data
-manipulate size of gui to always fit area or add multiple tabs
+powders on weapon
 
-add a brute force option
+not sure if secondary combines are async
+manipulate size of gui to always fit area or add multiple tabs
+add to print in bottom left box everything added
 
 check for update on launch
 add ability tree support (import from wynnbuild) requires much version controlling :(

@@ -1,8 +1,8 @@
 package sidly.build_maker.build;
 
+import sidly.build_maker.UI.ParameterSubOption;
 import sidly.build_maker.WynnItem;
 import sidly.build_maker.enums.Identification;
-import sidly.build_maker.enums.ItemType;
 import sidly.build_maker.enums.StatType;
 import sidly.build_maker.wynnBuilder.Encoder;
 
@@ -25,6 +25,7 @@ public class Build {
 
     public double value = -2;
     private SkillPoints spReqs = null;
+    private List<WynnItem> allItems = null;
 
     public SkillPoints getManualAssigned() {
         return manualAssigned;
@@ -118,6 +119,7 @@ public class Build {
     private void buildChanged(){
         value = -2;
         spReqs = null;
+        allItems = null;
     }
 
     public Build() {
@@ -140,10 +142,37 @@ public class Build {
         this.manualAssigned = new SkillPoints(other.manualAssigned);
     }
 
+    //TODO may need to make this check if null
+    public Build addItem(WynnItem item) {
+        Build build = new Build(this);
+        switch (item.type) {
+            case WEAPON -> build.setWeapon(item);
+            case ARMOUR -> {
+                switch (item.armourType) {
+                    case HELMET -> build.setHelmet(item);
+                    case CHESTPLATE -> build.setChestplate(item);
+                    case LEGGINGS -> build.setLeggings(item);
+                    case BOOTS -> build.setBoots(item);
+                }
+            }
+            case ACCESSORY -> {
+                switch (item.accessoryType) {
+                    case NECKLACE -> build.setNecklace(item);
+                    case BRACELET -> build.setBracelet(item);
+                    case RING -> build.setRing1(item);
+                }
+            }
+        }
+        return build;
+    }
+
     public List<WynnItem> getAllItems() {
-        return Stream.of(weapon, helmet, chestplate, leggings, boots, ring1, ring2, bracelet, necklace)
+        if (allItems != null) return allItems;
+        List<WynnItem> items = Stream.of(weapon, helmet, chestplate, leggings, boots, ring1, ring2, bracelet, necklace)
                 .filter(Objects::nonNull)
                 .toList();
+        allItems = items;
+        return items;
     }
 
     public int getIdentification(Identification id) {
@@ -155,15 +184,6 @@ public class Build {
         return total;
     }
 
-    public SkillPoints getRealSkillPoints() {
-        List<WynnItem> allItems = getAllItems();
-        SkillPoints bonusSp = new SkillPoints();
-        for (WynnItem item : allItems) {
-            bonusSp.add(item.getBonusSkillPoints(true));
-        }
-        return bonusSp;
-    }
-
     public SkillPoints getAllSkillPoints() {
         List<WynnItem> allItems =  getAllItems();
         SkillPoints bonusSp = new SkillPoints();
@@ -171,6 +191,15 @@ public class Build {
             bonusSp.add(item.getBonusSkillPoints(false));
         }
         return SkillPoints.add(bonusSp, manualAssigned);
+    }
+
+    public SkillPoints getBonusSkillPoints(boolean onlyReal) {
+        List<WynnItem> allItems =  getAllItems();
+        SkillPoints bonusSp = new SkillPoints();
+        for (WynnItem item : allItems) {
+            bonusSp.add(item.getBonusSkillPoints(onlyReal));
+        }
+        return bonusSp;
     }
 
     public SkillPoints getSkillPointReqs() {
@@ -358,7 +387,7 @@ public class Build {
                 totalSp = SkillPoints.add(totalSp, item.getBonusSkillPoints(true));
                 it.remove();
                 equippedSomething = true;
-                newOrder.add(item.internalName + " -> manualAssigned so far: " + manualAssigned);
+                newOrder.add(item.name + " -> manualAssigned so far: " + manualAssigned);
             }
         }
 
@@ -403,7 +432,7 @@ public class Build {
             remainingAfter.remove(item);
 
             List<String> branchOrder = new ArrayList<>(newOrder);
-            branchOrder.add(item.internalName + " -> manualAssigned so far: " + newManual);
+            branchOrder.add(item.name + " -> manualAssigned so far: " + newManual);
 
             // recursively solve branch, collecting its best order into branchResult
             List<String> branchResult = new ArrayList<>();
@@ -427,12 +456,28 @@ public class Build {
     }
 
 
-    public boolean meetsRequirements(boolean guildTome) {
+    public boolean meetsRequirements(BuildInfo bI) {
+        //return true; // TODO
+
         SkillPoints reqs = getSkillPointReqs();
-        int maxPoints = guildTome ? 204 : 200;
+        int maxPoints = bI.isGuildTome() ? 204 : 200;
         int pointsNeeded = reqs.totalPositive();
-        if (pointsNeeded > maxPoints) return false;
+        if (pointsNeeded > maxPoints || containsIllegalCombination()) return false;
+
+        for (BuildParameter param : bI.getParamList().getBuildParameters()) {
+            if (param.subOption == ParameterSubOption.MINIMUM_VALUE) {
+                double value = param.getValue(this, bI);
+                if (value < param.value) return false;
+            }
+        }
+
         return true;
+
+    }
+
+    public boolean containsIllegalCombination() {
+        List<String> itemNames = getAllItems().stream().map(wynnItem -> wynnItem.name).toList();
+        return IllegalCombinations.containsIllegalCombination(itemNames);
     }
 
     public double calculateEhp() {
@@ -457,6 +502,7 @@ public class Build {
 
     public void calculateManualSkillPoints(BuildInfo bI) {
         SkillPoints reqs = getSkillPointReqs();
+        SkillPoints bonus = getBonusSkillPoints(false); // only used to check if above 150
 
         int remainingTotal = bI.isGuildTome() ? 204 : 200; // TODO add level
 
@@ -489,38 +535,42 @@ public class Build {
             Map<String, Double> gains = new LinkedHashMap<>();
             Map<String, Integer> maxAddable = new HashMap<>();
 
-            if (manualAssigned.strength < 100) {
+            SkillPoints allPoints = SkillPoints.add(bonus, manualAssigned);
+            if (manualAssigned.strength < 100 && allPoints.strength < 150) {
                 manualAssigned.strength += 1;
                 gains.put("strength", bI.getValue(this) - baseValue);
                 manualAssigned.strength -= 1;
-                maxAddable.put("strength", Math.min(100 - manualAssigned.strength, remainingTotal));
+                maxAddable.put("strength", Math.min(100 - manualAssigned.strength, Math.min(remainingTotal, 150 - allPoints.strength)));
             }
-            if (manualAssigned.dexterity < 100) {
+            if (manualAssigned.dexterity < 100 && allPoints.dexterity < 150) {
                 manualAssigned.dexterity += 1;
                 gains.put("dexterity", bI.getValue(this) - baseValue);
                 manualAssigned.dexterity -= 1;
-                maxAddable.put("dexterity", Math.min(100 - manualAssigned.dexterity, remainingTotal));
+                maxAddable.put("dexterity", Math.min(100 - manualAssigned.dexterity, Math.min(remainingTotal, 150 - allPoints.dexterity)));
             }
-            if (manualAssigned.intelligence < 100) {
+            if (manualAssigned.intelligence < 100 && allPoints.intelligence < 150) {
                 manualAssigned.intelligence += 1;
                 gains.put("intelligence", bI.getValue(this) - baseValue);
                 manualAssigned.intelligence -= 1;
-                maxAddable.put("intelligence", Math.min(100 - manualAssigned.intelligence, remainingTotal));
+                maxAddable.put("intelligence", Math.min(100 - manualAssigned.intelligence, Math.min(remainingTotal, 150 - allPoints.intelligence)));
             }
-            if (manualAssigned.defence < 100) {
+            if (manualAssigned.defence < 100 && allPoints.defence < 150) {
                 manualAssigned.defence += 1;
                 gains.put("defence", bI.getValue(this) - baseValue);
                 manualAssigned.defence -= 1;
-                maxAddable.put("defence", Math.min(100 - manualAssigned.defence, remainingTotal));
+                maxAddable.put("defence", Math.min(100 - manualAssigned.defence, Math.min(remainingTotal, 150 - allPoints.defence)));
             }
-            if (manualAssigned.agility < 100) {
+            if (manualAssigned.agility < 100 && allPoints.agility < 150) {
                 manualAssigned.agility += 1;
                 gains.put("agility", bI.getValue(this) - baseValue);
                 manualAssigned.agility -= 1;
-                maxAddable.put("agility", Math.min(100 - manualAssigned.agility, remainingTotal));
+                maxAddable.put("agility", Math.min(100 - manualAssigned.agility, Math.min(remainingTotal, 150 - allPoints.agility)));
             }
 
-            if (gains.isEmpty()) break; // all stats capped
+            if (gains.isEmpty() || gains.values().stream().allMatch(value -> value == 0.0)) {
+                break; // all stats capped
+            }
+
 
             // Pick the stat with highest marginal gain
             String bestStat = gains.entrySet().stream()
@@ -661,25 +711,70 @@ public class Build {
         return results;
     }
 
-
-
     public String getWynnbuilderLink() {
         return "https://wynnbuilder.github.io/builder/#" + Encoder.encodeBuild(this);
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) return true;
+        if (!(obj instanceof Build other)) return false;
+
+        return equalItems(this.weapon, other.weapon)
+                && equalItems(this.boots, other.boots)
+                && equalItems(this.leggings, other.leggings)
+                && equalItems(this.chestplate, other.chestplate)
+                && equalItems(this.helmet, other.helmet)
+                && equalItems(this.necklace, other.necklace)
+                && equalItems(this.bracelet, other.bracelet)
+                && (equalItems(this.ring1, other.ring1) && equalItems(this.ring2, other.ring2))
+                        || (equalItems(this.ring1, other.ring2) && equalItems(this.ring2, other.ring1));
+    }
+
+    private boolean equalItems(WynnItem a, WynnItem b) {
+        if (a == b) return true; // covers both null
+        if (a == null || b == null) return false;
+        return a.name.equals(b.name);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(
+                itemHash(weapon),
+                itemHash(boots),
+                itemHash(leggings),
+                itemHash(chestplate),
+                itemHash(helmet),
+                itemHash(necklace),
+                itemHash(bracelet),
+                ringsHash(ring1, ring2) // <--- order independent
+        );
+    }
+
+    private static int itemHash(WynnItem item) {
+        return item == null ? 0 : Objects.hash(item.name);
+    }
+
+    private int ringsHash(WynnItem a, WynnItem b) {
+        int h1 = itemHash(a);
+        int h2 = itemHash(b);
+        // make order irrelevant by always combining in sorted order
+        return h1 <= h2 ? Objects.hash(h1, h2) : Objects.hash(h2, h1);
     }
 
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();
 
-        if (weapon != null) sb.append("Weapon: ").append(weapon.internalName).append("\n");
-        if (helmet != null) sb.append("Helmet: ").append(helmet.internalName).append("\n");
-        if (chestplate != null) sb.append("Chestplate: ").append(chestplate.internalName).append("\n");
-        if (leggings != null) sb.append("Leggings: ").append(leggings.internalName).append("\n");
-        if (boots != null) sb.append("Boots: ").append(boots.internalName).append("\n");
-        if (ring1 != null) sb.append("Ring 1: ").append(ring1.internalName).append("\n");
-        if (ring2 != null) sb.append("Ring 2: ").append(ring2.internalName).append("\n");
-        if (bracelet != null) sb.append("Bracelet: ").append(bracelet.internalName).append("\n");
-        if (necklace != null) sb.append("Necklace: ").append(necklace.internalName).append("\n");
+        if (weapon != null) sb.append("Weapon: ").append(weapon.name).append("\n");
+        if (helmet != null) sb.append("Helmet: ").append(helmet.name).append("\n");
+        if (chestplate != null) sb.append("Chestplate: ").append(chestplate.name).append("\n");
+        if (leggings != null) sb.append("Leggings: ").append(leggings.name).append("\n");
+        if (boots != null) sb.append("Boots: ").append(boots.name).append("\n");
+        if (ring1 != null) sb.append("Ring 1: ").append(ring1.name).append("\n");
+        if (ring2 != null) sb.append("Ring 2: ").append(ring2.name).append("\n");
+        if (bracelet != null) sb.append("Bracelet: ").append(bracelet.name).append("\n");
+        if (necklace != null) sb.append("Necklace: ").append(necklace.name).append("\n");
         sb.append("Assign ").append(this.manualAssigned).append("\n");
 
         return sb.toString();
@@ -688,15 +783,15 @@ public class Build {
     public String toStringInline() {
         StringBuilder sb = new StringBuilder();
 
-        if (weapon != null) sb.append("Weapon: ").append(weapon.internalName).append(", ");
-        if (helmet != null) sb.append("Helmet: ").append(helmet.internalName).append(", ");
-        if (chestplate != null) sb.append("Chestplate: ").append(chestplate.internalName).append(", ");
-        if (leggings != null) sb.append("Leggings: ").append(leggings.internalName).append(", ");
-        if (boots != null) sb.append("Boots: ").append(boots.internalName).append(", ");
-        if (ring1 != null) sb.append("Ring 1: ").append(ring1.internalName).append(", ");
-        if (ring2 != null) sb.append("Ring 2: ").append(ring2.internalName).append(", ");
-        if (bracelet != null) sb.append("Bracelet: ").append(bracelet.internalName).append(", ");
-        if (necklace != null) sb.append("Necklace: ").append(necklace.internalName).append(", ");
+        if (weapon != null) sb.append("Weapon: ").append(weapon.name).append(", ");
+        if (helmet != null) sb.append("Helmet: ").append(helmet.name).append(", ");
+        if (chestplate != null) sb.append("Chestplate: ").append(chestplate.name).append(", ");
+        if (leggings != null) sb.append("Leggings: ").append(leggings.name).append(", ");
+        if (boots != null) sb.append("Boots: ").append(boots.name).append(", ");
+        if (ring1 != null) sb.append("Ring 1: ").append(ring1.name).append(", ");
+        if (ring2 != null) sb.append("Ring 2: ").append(ring2.name).append(", ");
+        if (bracelet != null) sb.append("Bracelet: ").append(bracelet.name).append(", ");
+        if (necklace != null) sb.append("Necklace: ").append(necklace.name).append(", ");
 
         if (!sb.isEmpty()) {
             sb.setLength(sb.length() - 2); // remove last ", "

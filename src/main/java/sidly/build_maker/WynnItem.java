@@ -6,10 +6,11 @@ import sidly.build_maker.enums.sub_types.*;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 public class WynnItem {
+    public String name;
+
     public String internalName;
     public ItemType type;
 
@@ -82,14 +83,14 @@ public class WynnItem {
 
     @Override
     public String toString() {
-        return this.internalName;
+        return this.name;
     }
 
 
     @Override
     public boolean equals(Object obj) {
         if (obj instanceof WynnItem item) {
-            return this.internalName.equals(item.internalName);
+            return this.name.equals(item.name);
         }
         return false;
     }

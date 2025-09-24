@@ -6,13 +6,32 @@ import sidly.build_maker.UI.ParameterSubOption;
 import java.util.ArrayList;
 import java.util.List;
 
-public record BuildParameterList(List<BuildParameter> buildParameters) {
+public class BuildParameterList {
+
+    private final List<BuildParameter> buildParameters;
+
+    public BuildParameterList(List<BuildParameter> buildParameters) {
+        this.buildParameters = buildParameters;
+    }
+
+    public List<BuildParameter> getBuildParameters() {
+        return buildParameters;
+    }
 
     public boolean contains(Parameter param) {
         return buildParameters.stream()
                 .anyMatch(buildParameter -> buildParameter.parameter == param);
     }
 
+    public List<BuildParameter> getMins() {
+        return buildParameters.stream().filter(buildParameter -> buildParameter.subOption == ParameterSubOption.MINIMUM_VALUE).toList();
+    }
+
+    public BuildParameter getMax() {
+        return buildParameters.stream().filter(buildParameter -> buildParameter.subOption == ParameterSubOption.MAXIMIZE_PERCENT).toList().getFirst();
+    }
+
+    @Deprecated
     public String getTooltipInfo() {
         // Collect MAXIMIZE_PERCENT parameters
         List<BuildParameter> maxParams = buildParameters.stream()
@@ -62,34 +81,6 @@ public record BuildParameterList(List<BuildParameter> buildParameters) {
         return true;
     }
 
-    public ValueFunction getValueFunction() {
-        List<Pair<BuildParameter, Double>> weightedParams = new ArrayList<>();
-
-        for (BuildParameter param : buildParameters) {
-            if (param.subOption != ParameterSubOption.MAXIMIZE_PERCENT) continue;
-
-            // Convert percentage to fraction
-            double weight = param.value / 100.0;
-
-            weightedParams.add(new Pair<>(param, weight));
-        }
-
-        // Return a ValueFunction that applies all weighted parameters
-        return (build, bI) -> {
-            double total = 0.0;
-            for (Pair<BuildParameter, Double> p : weightedParams) {
-                // get function
-                double paramValue = switch (p.first().parameter) {
-                    case EFFECTIVE_HEALTH -> ValueFunctions.getEhpValue(build, bI);
-                    case MAIN_ATTACK_DAMAGE -> ValueFunctions.getMainAttackValue(build, bI);
-                    case SPELL_DAMAGE -> ValueFunctions.getSpellDamageValue(build, bI);
-                    case IDENTIFICATION -> build.getIdentification(p.first().identification);
-                };
-                total += paramValue * p.second(); // weight values based on percent
-            }
-            return total;
-        };
-    }
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();

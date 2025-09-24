@@ -1,9 +1,13 @@
 plugins {
     id 'java'
+    id 'application'
 }
 
 group = 'sidly.build_maker'
 version = '0.0.0'
+
+// Main class for the application plugin
+mainClassName = 'sidly.build_maker.Main'
 
 repositories {
     mavenCentral()

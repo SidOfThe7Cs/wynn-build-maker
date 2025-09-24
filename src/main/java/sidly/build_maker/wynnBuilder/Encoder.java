@@ -58,7 +58,7 @@ public class Encoder {
             if (item == null) {
                 itemId = 0;
             } else {
-                String itemName = FormatUtils.removeNonAscii(item.internalName).toLowerCase();
+                String itemName = FormatUtils.removeNonAscii(item.name).toLowerCase();
                 Integer id = idMap.get(itemName);
                 if (id == null) {
                     itemId = 0;
@@ -118,10 +118,6 @@ public class Encoder {
             buildVec.append(ENC.SP_FLAG.AUTOMATIC, ENC.SP_FLAG.BITLEN);
             return;
         } else buildVec.append(ENC.SP_FLAG.ASSIGNED, ENC.SP_FLAG.BITLEN);
-
-        //TODO
-        System.out.println(minReqSpToAssign + " point reqs");
-        System.out.println(userSP + " all points");
 
         int[] userElements = new int[] {
                 userSP.strength,

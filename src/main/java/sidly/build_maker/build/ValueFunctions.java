@@ -6,7 +6,7 @@ import sidly.build_maker.enums.Identification;
 
 public class ValueFunctions {
     // this number kills build early if they are over this sp req so if a pair of 2/3/4/etc items requires more than this many skill points it dies instantly
-    public static final int MANUAL_ASSIGN_LIMIT = 270;
+    public static final int MANUAL_ASSIGN_LIMIT = 1200; // very big will not do anything rn
 
     public static double getEhpValue(Build build, BuildInfo bI) {
         if (build.getManualAssigned().totalPositive() > MANUAL_ASSIGN_LIMIT) {

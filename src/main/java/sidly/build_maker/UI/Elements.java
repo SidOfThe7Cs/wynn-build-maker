@@ -113,11 +113,9 @@ public class Elements {
         setupDynamicAction(parent, combo, selected -> {
             ParameterSubOption parameterSubOption = ParameterSubOption.valueOf(selected);
             if (parameterSubOption == ParameterSubOption.MAXIMIZE_PERCENT) {
-                JSpinner percentSelector = getPercentSelector(100, 0, 100, 1);
-                DynamicTooltip.attach(percentSelector, () -> ScreenCreator.extractBuildParameters(parent).getTooltipInfo());
-                return percentSelector;
+                return getIntSelector();
             } else if (parameterSubOption == ParameterSubOption.MINIMUM_VALUE) {
-                return getIntSelector();   // JSpinner
+                return getIntSelector();
             }
             return null;
         });
@@ -147,7 +145,7 @@ public class Elements {
     }
 
     public static JSpinner getIntSelector() {
-        SpinnerNumberModel model = new SpinnerNumberModel(0.0, -1000000, 1000000, 1.0);
+        SpinnerNumberModel model = new SpinnerNumberModel(0.0, -100000000, 100000000, 1.0);
         return new JSpinner(model);
     }
 
