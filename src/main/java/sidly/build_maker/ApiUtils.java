@@ -56,14 +56,14 @@ public class ApiUtils {
                         IdentificationData data = new IdentificationData();
                         if (json.isJsonObject()) {
                             JsonObject obj = json.getAsJsonObject();
-                            data.min = obj.has("min") ? obj.get("min").getAsInt() : 0;
-                            data.max = obj.has("max") ? obj.get("max").getAsInt() : 0;
-                            data.raw = obj.has("raw") ? obj.get("raw").getAsInt() : 0;
+                            data.setMin(obj.has("min") ? obj.get("min").getAsInt() : 0);
+                            data.setMax(obj.has("max") ? obj.get("max").getAsInt() : 0);
+                            data.setRaw(obj.has("raw") ? obj.get("raw").getAsInt() : 0);
                         } else if (json.isJsonPrimitive() && json.getAsJsonPrimitive().isNumber()) {
                             int value = json.getAsInt();
-                            data.min = value;
-                            data.max = value;
-                            data.raw = value;
+                            data.setMin(value);
+                            data.setMax(value);
+                            data.setRaw(value);
                         } else {
                             throw new JsonParseException("Unexpected JSON for IdentificationData: " + json);
                         }

@@ -28,14 +28,22 @@ public class BuildParameterList {
     }
 
     public BuildParameter getMax() {
-        return buildParameters.stream().filter(buildParameter -> buildParameter.subOption == ParameterSubOption.MAXIMIZE_PERCENT).toList().getFirst();
+        return buildParameters.stream()
+                .filter(buildParameter -> buildParameter.subOption == ParameterSubOption.MAXIMIZE)
+                .findFirst()
+                .orElse(null);
+    }
+
+
+    public boolean multipleMax() {
+        return buildParameters.stream().filter(buildParameter -> buildParameter.subOption == ParameterSubOption.MAXIMIZE).toList().size() > 1;
     }
 
     @Deprecated
     public String getTooltipInfo() {
         // Collect MAXIMIZE_PERCENT parameters
         List<BuildParameter> maxParams = buildParameters.stream()
-                .filter(p -> p.subOption == ParameterSubOption.MAXIMIZE_PERCENT)
+                .filter(p -> p.subOption == ParameterSubOption.MAXIMIZE)
                 .toList();
 
         if (maxParams.isEmpty()) return "";
@@ -67,7 +75,7 @@ public class BuildParameterList {
         double totalPercent = 0;
 
         for (BuildParameter param : buildParameters) {
-            if (param.subOption == ParameterSubOption.MAXIMIZE_PERCENT) {
+            if (param.subOption == ParameterSubOption.MAXIMIZE) {
                 totalPercent += param.value;
             }
         }

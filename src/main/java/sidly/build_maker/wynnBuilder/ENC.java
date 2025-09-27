@@ -72,5 +72,25 @@ public class ENC {
     // "LEVEL_BITLEN": 7,
     // "TOME_ID_BITLEN": 8,
     // "ASPECT_ID_BITLEN": 5}
+
+
+    /*
+    const CRAFTER_ENC = {
+    CRAFTED_ATK_SPD: {
+        "SLOW": 0,
+        "NORMAL": 1,
+        "FAST": 2,
+        "BITLEN": 4,
+    },
+    MAT_TIERS: 3,
+    MAT_TIER_BITLEN: 3,
+    NUM_MATS: 2,
+    NUM_INGS: 6,
+    ING_ID_BITLEN: 12,
+    RECIPE_ID_BITLEN: 12,
+    CRAFTED_VERSION_BITLEN: 7,
+    CRAFTED_ENCODING_VERSION: 2,
+}
+     */
 }
 

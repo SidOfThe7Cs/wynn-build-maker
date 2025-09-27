@@ -4,8 +4,10 @@ import sidly.build_maker.UI.Parameter;
 import sidly.build_maker.UI.ParameterSubOption;
 import sidly.build_maker.UI.ScreenCreator;
 import sidly.build_maker.build.*;
+import sidly.build_maker.crafteds.Crafter;
 import sidly.build_maker.enums.Identification;
 import sidly.build_maker.enums.ItemType;
+import sidly.build_maker.enums.Rarity;
 import sidly.build_maker.enums.sub_types.AccessoryType;
 import sidly.build_maker.enums.sub_types.ArmourType;
 import sidly.build_maker.enums.sub_types.WeaponType;
@@ -24,12 +26,11 @@ public class Main {
     public static Map<WeaponType, Set<WynnItem>> weaponsBySubType = new EnumMap<>(WeaponType.class);
     public static Map<ArmourType, Set<WynnItem>> armourBySubType = new EnumMap<>(ArmourType.class);
     public static Map<AccessoryType, Set<WynnItem>> accessoriesBySubType = new EnumMap<>(AccessoryType.class);
-    public static Map<Identification, Set<WynnItem>> itemsByIdentification = new EnumMap<>(Identification.class);
 
     public static void main(String[] args) {
 
         populateDatabases();
-        Encoder.fetchItemIdsFromGithub();
+        Crafter.test();
 
         ScreenCreator.createMainScreen();
 
@@ -75,9 +76,9 @@ public class Main {
         //testBuild3.setBracelet(itemDatabase.get("Vortex Bracer"));
         //testBuild3.setNecklace(itemDatabase.get("Hinterlands"));
 
-        BuildParameter testParam = new BuildParameter(Parameter.SPELL_DAMAGE, ParameterSubOption.MAXIMIZE_PERCENT, 6000);
-        BuildParameter testParam2 = new BuildParameter(Parameter.IDENTIFICATION, Identification.WALK_SPEED, ParameterSubOption.MINIMUM_VALUE, 10);
-        BuildParameterList testParamList = new BuildParameterList(List.of(testParam));
+        BuildParameter testParam = new BuildParameter(Parameter.SPELL_DAMAGE, ParameterSubOption.MAXIMIZE, 6000);
+        BuildParameter testParam2 = new BuildParameter(Parameter.IDENTIFICATION, Identification.WALK_SPEED, ParameterSubOption.MINIMUM_VALUE, 2);
+        BuildParameterList testParamList = new BuildParameterList(List.of(testParam, testParam2));
         BuildInfo testBi = new BuildInfo.Builder()
                 .abilityDamageTypes(new DamageTypes(90,0,10,10,0,10))
                 .addBuild(justMonster)
@@ -87,6 +88,20 @@ public class Main {
                 .paramList(testParamList)
                 .build();
 
+        /*
+        // Run the actual build optimization
+        testBi.setProgressCallback(System.out::println); // Set progress callback
+        BuildList result = generateBuild(testBi);
+        System.out.println("\n=== GENERATED BUILD RESULTS ===");
+        System.out.println(result);
+        
+        if (!result.getBuilds().isEmpty()) {
+            Build bestBuild = result.getBuilds().getFirst();
+            System.out.println("Best build link: " + bestBuild.getWynnbuilderLink());
+            System.out.println("Best build value: " + bestBuild.value);
+        }
+
+         */
 
         //System.out.println("value: " + testBi.getValue(testBuild));
         //System.out.println("value (sugvon's): " + testBi.getValue(testBuild2));
@@ -141,29 +156,122 @@ public class Main {
 
     }
 
-    private static Set<WynnItem> getTopItems(Set<WynnItem> items, BuildInfo bI) {
+    private static Set<WynnItem> getTopItems(Set<WynnItem> allItems, BuildInfo bI) {
 
-        Map<Build, WynnItem> itemsAdded = new HashMap<>();
-        for (WynnItem item : items) {
-            Build build = new Build(bI.getBuild()).addItem(item);
-            itemsAdded.put(build, item);
+        Set<WynnItem> items = allItems.stream()
+                .filter(item -> item.requirements.level <= bI.getLevel())
+                .filter(wynnItem -> !wynnItem.rarity.equals(Rarity.MYTHIC) || bI.isAllowMythics())
+                .collect(Collectors.toSet());
+
+        BuildParameter maxParam = bI.getParamList().getMax();
+        List<BuildParameter> mins = bI.getParamList().getMins();
+
+        int itemsPerCategory = Math.max(10, bI.getPerItem() / 3); // Ensure we get diverse items
+        
+        // Category 1: Pure max value items (even if they hurt requirements)
+        List<WynnItem> maxValueItems = items.stream()
+                .sorted((a, b) -> {
+                    double aValue = getItemContribution(a, maxParam, bI);
+                    double bValue = getItemContribution(b, maxParam, bI);
+                    return Double.compare(bValue, aValue); // Descending
+                })
+                .limit(itemsPerCategory)
+                .toList();
+        Set<WynnItem> topItems = new HashSet<>(maxValueItems);
+        
+        // Category 2: Items that excel at each minimum requirement
+        for (BuildParameter minParam : mins) {
+            List<WynnItem> minItems = items.stream()
+                    .sorted((a, b) -> {
+                        double aValue = getItemContribution(a, minParam, bI);
+                        double bValue = getItemContribution(b, minParam, bI);
+                        return Double.compare(bValue, aValue); // Descending
+                    })
+                    .limit(itemsPerCategory)
+                    .toList();
+            topItems.addAll(minItems);
         }
-
-        Set<WynnItem> topItems = new HashSet<>();
-
-        // max values
-        itemsAdded.keySet().stream()
-                .sorted(Comparator.comparingDouble(bI::getValue).reversed())
-                .limit(bI.getPerItem())
-                .map(itemsAdded::get)
-                .forEach(topItems::add);
-
+        
+        // Category 3: Balanced items (good at both max value and requirements)
+        List<WynnItem> balancedItems = items.stream()
+                .sorted((a, b) -> {
+                    Build buildA = new Build(bI.getBuild()).addItem(a);
+                    Build buildB = new Build(bI.getBuild()).addItem(b);
+                    double valueA = bI.getValue(buildA);
+                    double valueB = bI.getValue(buildB);
+                    return Double.compare(valueB, valueA); // Descending
+                })
+                .limit(itemsPerCategory)
+                .toList();
+        topItems.addAll(balancedItems);
 
         return topItems;
+    }
+    
+    /**
+     * Filter items considering both requirement contributions and max value potential
+     */
+    private static Set<WynnItem> filterItemsForRequirements(Set<WynnItem> items, BuildInfo bI) {
+        List<BuildParameter> mins = bI.getParamList().getMins();
+        if (mins.isEmpty()) {
+            return items; // No minimums to worry about
+        }
+        
+        Set<WynnItem> contributingItems = new HashSet<>();
+        BuildParameter maxParam = bI.getParamList().getMax();
+        
+        for (WynnItem item : items) {
+            boolean shouldInclude = false;
+            
+            // Calculate max value contribution
+            double maxValueContribution = getItemContribution(item, maxParam, bI);
+            
+            // Calculate requirement contribution score
+            double reqScore = 0.0;
+            for (BuildParameter minParam : mins) {
+                double contribution = getItemContribution(item, minParam, bI);
+                double normalizedContrib = contribution / minParam.value; // How much of requirement this item provides
+                reqScore += normalizedContrib;
+            }
+            reqScore /= mins.size(); // Average contribution across all requirements
+            
+            // More aggressive inclusion criteria - prioritize max value heavily
+            // 1. Keep items with high max value regardless of requirement contributions
+            // 2. Keep items that contribute to requirements
+            // 3. Be very generous with thresholds since requirements might be impossible
+            
+            if (maxValueContribution > 0) { // Has positive max value
+                if (reqScore >= -0.1) { // Very lenient - even slightly negative req contributions OK
+                    shouldInclude = true; // Good for max value with decent requirements
+                } else if (maxValueContribution > maxParam.value * 0.08) {
+                    shouldInclude = true; // Lower threshold - keep more high-value items
+                }
+            } else if (reqScore >= 0.05) {
+                shouldInclude = true; // Good for requirements even with no max value
+            }
+            
+            if (shouldInclude) {
+                contributingItems.add(item);
+            }
+        }
+        
+        System.out.println("Filtered items from " + items.size() + " to " + contributingItems.size() + " (balancing max value + requirements)");
+        return contributingItems;
+    }
+    
+    /**
+     * Calculate how much an item contributes to a specific minimum requirement
+     */
+    private static double getItemContribution(WynnItem item, BuildParameter minParam, BuildInfo bI) {
+        Build testBuild = new Build();
+        testBuild = testBuild.addItem(item);
+        return minParam.getValue(testBuild, bI);
     }
 
     public static void populateDatabases(){
         itemDatabase = ApiUtils.getItemDatabase();
+        Crafter.updateDatabase(itemDatabase);
+        Encoder.fetchItemIdsFromGithub();
         ApiUtils.printReport();
 
         // loop through all items in the database
@@ -226,47 +334,96 @@ public class Main {
         }
         return options;
     }
+    
+    /**
+     * Debug method to compare items and understand selection logic
+     */
+    public static void compareItems(String[] generatedBuildItems, String[] goodBuildItems, BuildInfo bI) {
+        System.out.println("\n=== ITEM COMPARISON DEBUG ===");
+        
+        BuildParameter maxParam = bI.getParamList().getMax();
+        System.out.println("Maximizing parameter: " + maxParam.parameter + " (target: " + maxParam.value + ")");
+        
+        System.out.println("\nMinimum requirements:");
+        for (BuildParameter minParam : bI.getParamList().getMins()) {
+            System.out.println("  " + minParam.parameter + 
+                (minParam.identification != null ? " (" + minParam.identification + ")" : "") + 
+                ": >= " + minParam.value);
+        }
+        
+        System.out.println("\n--- GENERATED BUILD ITEMS ---");
+        analyzeItemSet(generatedBuildItems, bI, maxParam);
+        
+        System.out.println("\n--- GOOD BUILD ITEMS ---");
+        analyzeItemSet(goodBuildItems, bI, maxParam);
+    }
+    
+    private static void analyzeItemSet(String[] itemNames, BuildInfo bI, BuildParameter maxParam) {
+        Build build = new Build();
+        for (String itemName : itemNames) {
+            if (itemName != null && !itemName.isEmpty()) {
+                WynnItem item = itemDatabase.get(itemName);
+                if (item != null) {
+                    build = build.addItem(item);
+                    
+                    // Show individual item contributions
+                    Build singleItemBuild = new Build().addItem(item);
+                    double maxContrib = getItemContribution(item, maxParam, bI);
+                    
+                    System.out.printf("  %s: maxValue=%.1f", itemName, maxContrib);
+                    
+                    // Show requirement contributions
+                    for (BuildParameter minParam : bI.getParamList().getMins()) {
+                        double minContrib = getItemContribution(item, minParam, bI);
+                        System.out.printf(", %s=%.1f", 
+                            minParam.identification != null ? minParam.identification.name() : minParam.parameter.name(),
+                            minContrib);
+                    }
+                    System.out.println();
+                }
+            }
+        }
+        
+        // Show total build stats
+        build.calculateManualSkillPoints(bI);
+        double totalMaxValue = maxParam.getValue(build, bI);
+        System.out.printf("\nTOTAL BUILD: maxValue=%.1f", totalMaxValue);
+        
+        for (BuildParameter minParam : bI.getParamList().getMins()) {
+            double totalMinValue = minParam.getValue(build, bI);
+            String status = totalMinValue >= minParam.value ? "✓" : "✗";
+            System.out.printf(", %s=%.1f %s", 
+                minParam.identification != null ? minParam.identification.name() : minParam.parameter.name(),
+                totalMinValue, status);
+        }
+        System.out.println("\n");
+    }
 
 }
 
 /*
 TODO
-test the "good" monster build to see if my spell dmg calc is the issue
-the forumla needs to do something different about items with large walk speed values also check what getTopITems does
-ok so we need to check the ratios of every requirment and ajust them realitive to each other not just blindly inflate them
 also check if the RAW_SKILLPOINT param we add gets bonus point that arnt real o rnot
-
-fix progress display (the first one breaks on checking final builds and the further ones should show "starting pairs 2/4 attempt-2" instead of 6/4
-check what happens if min reqs are over-met
-change left pane to hold objects
 need a way to force cancel
-
-maybe "non-linear" would help
-after its builds run 8 threads and check each singel item if thres a better one
-recheck if check for better was true
-color output and have it output ehp + anything you input as a param
-
-assume consumable use
-For level req i need to filter out before getting topItems and add maxskill point function in buildinfo
-Allow mythic option
-async getTopItems
-
-Probably gonna have to create a new type of TARGET so it doesnt fail to find builds with mins
-Make it so exatly one is maximized
-
-in important info mention that "dps" values like blood sorrow are not the saem as per tick
-Make .max private and make a function getIdPercent(int) p
-add crafteds
-add healing as a parameter
-Mana parameter with -cost reductions and mr and ms and intelligence
-Item banlist
-List ingredients and there drop data
+color output
 powders on weapon
 
+skill point reqs are not the same as wynncraft (test) https://wynnbuilder.github.io/crafter/#4OaSOWnegegegmc81
+
+add crafteds
+duracbility min param
+add healing as a parameter
+Mana parameter with -cost reductions and mr and ms and intelligence (-cost reductions should be a selector for what spell number your using that tells you what that spell is for each class)
+Item banlist
+add a param for default id percent
+
+List ingredients and there drop data
 not sure if secondary combines are async
 manipulate size of gui to always fit area or add multiple tabs
 add to print in bottom left box everything added
+async getTopItems if i feel like it (also recall it on secondary attemps except dont actually)
 
+assume consumable use
 check for update on launch
 add ability tree support (import from wynnbuild) requires much version controlling :(
  */

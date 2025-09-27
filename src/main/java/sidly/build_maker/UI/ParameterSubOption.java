@@ -1,6 +1,6 @@
 package sidly.build_maker.UI;
 
 public enum ParameterSubOption {
-    MAXIMIZE_PERCENT,
+    MAXIMIZE,
     MINIMUM_VALUE
 }

@@ -4,9 +4,7 @@ import sidly.build_maker.build.SkillPoints;
 import sidly.build_maker.enums.*;
 import sidly.build_maker.enums.sub_types.*;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 public class WynnItem {
     public String name;
@@ -15,7 +13,6 @@ public class WynnItem {
     public ItemType type;
 
     public WeaponType weaponType;
-    public IngredientType ingredientType;
     public MaterialType materialType;
     public CharmType charmType;
     public TomeType tomeType;
@@ -41,7 +38,7 @@ public class WynnItem {
     public ItemOnlyIDs itemOnlyIDs;  // Ingredients
 
     public Map<MajorId, String> majorIds; // majorId -> description  #Uses API Markup parser
-    public List<Craftable> craftable; // materials, ig its what the material can be used to craft
+    public List<Craftable> craftable;
 
     public int powderSlots;
     public String lore;
@@ -69,7 +66,7 @@ public class WynnItem {
 
     public SkillPoints getBonusSkillPoints(boolean onlyReal) {
         if (onlyReal) {
-            if (type == ItemType.WEAPON || allowCraftsman) return new SkillPoints();
+            if (type == ItemType.WEAPON) return new SkillPoints();
         }
         return new SkillPoints(
                 getIdentification(Identification.RAW_STRENGTH).max,
@@ -128,6 +125,24 @@ public class WynnItem {
     public static class ConsumableOnlyIDs {
         public int duration;
         public int charges;
+
+        public ConsumableOnlyIDs(int duration, int charges) {
+            this.duration = duration;
+            this.charges = charges;
+        }
+        public ConsumableOnlyIDs() {
+            this.duration = 0;
+            this.charges = 0;
+        }
+
+        public ConsumableOnlyIDs add(ConsumableOnlyIDs other) {
+            return new ConsumableOnlyIDs(this.duration + other.duration, this.charges + other.charges);
+        }
+
+        @Override
+        public String toString(){
+            return "[duration: " + duration + " charges: " + charges + "]";
+        }
     }
 
     public static class IngredientPositionModifiers {
@@ -137,6 +152,128 @@ public class WynnItem {
         public int under;
         public int touching;
         public int not_touching;
+
+        public boolean hasAny() {
+            return left != 0 || right != 0 || above != 0 || under != 0 || touching != 0 || not_touching != 0;
+        }
+        public Double[] getMultipliers(int index) {
+            return getMultipliers(index, 2, 6);
+        }
+        private Double[] getMultipliers(int index, int width, int length) {
+            Double[] multipliers = new Double[length];
+            Arrays.fill(multipliers, 0.0);
+
+            if (!this.hasAny()) return multipliers;
+
+            // Apply each modifier to the relevant indexes
+            if (this.left != 0) {
+                for (int i : getAdjacentIndexes(index, width, length, Direction.LEFT)) {
+                    multipliers[i] += this.left / 100.0;
+                }
+            }
+
+            if (this.right != 0) {
+                for (int i : getAdjacentIndexes(index, width, length, Direction.RIGHT)) {
+                    multipliers[i] += this.right / 100.0;
+                }
+            }
+
+            if (this.above != 0) {
+                for (int i : getAdjacentIndexes(index, width, length, Direction.ABOVE)) {
+                    multipliers[i] += this.above / 100.0;
+                }
+            }
+
+            if (this.under != 0) {
+                for (int i : getAdjacentIndexes(index, width, length, Direction.BELOW)) {
+                    multipliers[i] += this.under / 100.0;
+                }
+            }
+
+            if (this.touching != 0) {
+                for (int i : getAdjacentIndexes(index, width, length, Direction.TOUCHING)) {
+                    multipliers[i] += this.touching / 100.0;
+                }
+            }
+
+            if (this.not_touching != 0) {
+                for (int i : getAdjacentIndexes(index, width, length, Direction.NOT_TOUCHING)) {
+                    multipliers[i] += this.not_touching / 100.0;
+                }
+            }
+
+            return multipliers;
+        }
+
+        public static List<Integer> getAdjacentIndexes(int index, Direction type) {
+            return getAdjacentIndexes(index, 2, 6, type);
+        }
+        private static List<Integer> getAdjacentIndexes(int index, int width, int length, Direction type) {
+            List<Integer> result = new ArrayList<>();
+
+            int height = (int) Math.ceil((double) length / width);
+            int row = index / width;
+            int col = index % width;
+
+            switch (type) {
+                case LEFT:
+                    for (int c = col - 1; c >= 0; c--) {
+                        result.add(row * width + c);
+                    }
+                    break;
+
+                case RIGHT:
+                    for (int c = col + 1; c < width; c++) {
+                        int idx = row * width + c;
+                        if (idx < length) result.add(idx);
+                    }
+                    break;
+
+                case ABOVE:
+                    for (int r = row - 1; r >= 0; r--) {
+                        int idx = r * width + col;
+                        result.add(idx);
+                    }
+                    break;
+
+                case BELOW:
+                    for (int r = row + 1; r < height; r++) {
+                        int idx = r * width + col;
+                        if (idx < length) result.add(idx);
+                    }
+                    break;
+                case TOUCHING:
+                    // Left
+                    if (col > 0) result.add(index - 1);
+                    // Right
+                    if (col < width - 1 && index + 1 < length) result.add(index + 1);
+                    // Above
+                    if (row > 0) result.add(index - width);
+                    // Below
+                    if (row < height - 1 && index + width < length) result.add(index + width);
+                    break;
+                case NOT_TOUCHING:
+                    for (int i = 0; i < length; i++) {
+                        if (i == index) continue;
+                        if (!getAdjacentIndexes(index, width, length, Direction.TOUCHING).contains(i)) {
+                            result.add(i);
+                        }
+                    }
+                    break;
+            }
+
+            return result;
+        }
+
+        public enum Direction {
+            LEFT,
+            RIGHT,
+            ABOVE,
+            BELOW,
+            TOUCHING,
+            NOT_TOUCHING
+        }
+
     }
 
     public static class ItemOnlyIDs {
@@ -146,6 +283,37 @@ public class WynnItem {
         public int intelligenceRequirement;
         public int defenceRequirement;
         public int agilityRequirement;
+
+        public ItemOnlyIDs() {
+            this.durabilityModifier = 0;
+            this.strengthRequirement = 0;
+            this.dexterityRequirement = 0;
+            this.intelligenceRequirement = 0;
+            this.defenceRequirement = 0;
+            this.agilityRequirement = 0;
+        }
+
+        public ItemOnlyIDs add(ItemOnlyIDs other) {
+            ItemOnlyIDs ids = new ItemOnlyIDs();
+            ids.durabilityModifier = this.durabilityModifier + other.durabilityModifier;
+            ids.strengthRequirement = this.strengthRequirement + other.strengthRequirement;
+            ids.dexterityRequirement = this.dexterityRequirement + other.dexterityRequirement;
+            ids.intelligenceRequirement = this.intelligenceRequirement + other.intelligenceRequirement;
+            ids.defenceRequirement = this.defenceRequirement + other.defenceRequirement;
+            ids.agilityRequirement = this.agilityRequirement + other.agilityRequirement;
+            return ids;
+        }
+
+        public ItemOnlyIDs applyMetaIngMultiplier(double multiplier) {
+            ItemOnlyIDs ids = new ItemOnlyIDs();
+            ids.durabilityModifier = this.durabilityModifier;
+            ids.strengthRequirement = (int) Math.floor(this.strengthRequirement * multiplier);
+            ids.dexterityRequirement = (int) Math.floor(this.dexterityRequirement * multiplier);
+            ids.intelligenceRequirement = (int) Math.floor(this.intelligenceRequirement * multiplier);
+            ids.defenceRequirement = (int) Math.floor(this.defenceRequirement * multiplier);
+            ids.agilityRequirement = (int) Math.floor(this.agilityRequirement * multiplier);
+            return ids;
+        }
     }
 
     public static class DropMeta {
@@ -171,6 +339,37 @@ public class WynnItem {
         public static class LevelRange {
             public int min;
             public int max;
+
+            @Override
+            public String toString() {
+                return min + "-" + max;
+            }
+        }
+
+        public Requirements(ItemOnlyIDs other) {
+            this.strength = other.strengthRequirement;
+            this.dexterity = other.dexterityRequirement;
+            this.intelligence = other.intelligenceRequirement;
+            this.defence = other.defenceRequirement;
+            this.agility = other.agilityRequirement;
+        }
+
+        @Override
+        public String toString() {
+            StringBuilder sb = new StringBuilder("Requirements:\n");
+
+            if (level > 0) sb.append("   level: ").append(level).append("\n");
+            if (levelRange != null) sb.append("   levelRange: ").append(levelRange).append("\n");
+            if (strength > 0) sb.append("   strength: ").append(strength).append("\n");
+            if (dexterity > 0) sb.append("   dexterity: ").append(dexterity).append("\n");
+            if (intelligence > 0) sb.append("   intelligence: ").append(intelligence).append("\n");
+            if (defence > 0) sb.append("   defence: ").append(defence).append("\n");
+            if (agility > 0) sb.append("   agility: ").append(agility).append("\n");
+            if (quest != null) sb.append("   quest: ").append(quest).append("\n");
+            if (classRequirement != null) sb.append("   classRequirement: ").append(classRequirement).append("\n");
+            if (skills != null && !skills.isEmpty()) sb.append("   skills: ").append(skills).append("\n");
+
+            return sb.toString().trim();
         }
     }
 
@@ -186,13 +385,9 @@ public class WynnItem {
     }
 
     public static class IdentificationData {
-        public int min;
-        public int max;
-        public int raw;
-
-        public int getAverage() {
-            return ((max - min) / 2) + min;
-        }
+        private int min;
+        private int max;
+        private int raw;
 
         public IdentificationData() {
             this.min = 0;
@@ -206,6 +401,37 @@ public class WynnItem {
             this.raw = raw;
         }
 
+        public int getIdPercent(int percent) {
+            return min + (max - min) * percent / 100;
+        }
+
+        public int getRaw() {
+            return raw;
+        }
+
+        public void setMin(int min) {
+            this.min = min;
+        }
+
+        public void setMax(int max) {
+            this.max = max;
+        }
+
+        public void setRaw(int raw) {
+            this.raw = raw;
+        }
+
+        public int getAverage() {
+            return ((max - min) / 2) + min;
+        }
+
+        public IdentificationData add(IdentificationData other) {
+            int min = this.min + other.min;
+            int max = this.max + other.max;
+            int raw = this.raw + other.raw;
+            return new IdentificationData(min, max, raw);
+        }
+
         public static IdentificationData add(IdentificationData a, IdentificationData b) {
             int min = (a != null ? a.min : 0) + (b != null ? b.min : 0);
             int max = (a != null ? a.max : 0) + (b != null ? b.max : 0);
@@ -213,9 +439,18 @@ public class WynnItem {
             return new IdentificationData(min, max, raw);
         }
 
+        public IdentificationData applyMetaIngMultiplier(double multiplier) {
+            int min = (int) Math.floor(this.min * multiplier);
+            int max = (int) Math.floor(this.max * multiplier);
+            int raw = (int) Math.floor(this.raw * multiplier);
+            if (min > max) return new IdentificationData(max, min, raw); // happens on recipes that flip ingredients with negative ingredient effectiveness
+            return new IdentificationData(min, max, raw);
+        }
+
         @Override
         public String toString() {
-            return "IdentificationData{min=" + min + ", max=" + max + ", raw=" + raw + "}";
+            return "[min=" + min + ", max=" + max + ", raw=" + raw + "]";
         }
+
     }
 }

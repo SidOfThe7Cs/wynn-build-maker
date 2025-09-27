@@ -1,6 +1,7 @@
 package sidly.build_maker.build;
 
 import sidly.build_maker.AsyncUtils;
+import sidly.build_maker.UI.BuildProgressInfo;
 import sidly.build_maker.Utils;
 import sidly.build_maker.WynnItem;
 
@@ -66,7 +67,7 @@ public class BuildList {
                         minParam -> buildList.stream()
                                 .mapToDouble(build -> {
                                     double required = minParam.value;
-                                    double actual   = minParam.getValue(build, bI);
+                                    double actual = minParam.getValue(build, bI);
                                     if (required <= 0) return 0.0;
                                     return actual / required;
                                 })
@@ -74,10 +75,16 @@ public class BuildList {
                                 .orElse(0.0)
                 ));
 
-        buildList = buildList.stream()
-                .peek(build -> build.calculateManualSkillPoints(bI))
+        // Calculate skill points and values for all builds first
+        buildList.forEach(build -> {
+            build.calculateManualSkillPoints(bI);
+            bI.getValue(build); // This sets build.value
+        });
+        
+        // Try to find builds that meet all requirements
+        List<Build> validBuilds = buildList.stream()
                 .filter(build -> build.meetsRequirements(bI))
-                .sorted(Comparator.comparingDouble(build -> bI.getParamList().getMax().getValue((Build) build, bI)).reversed()) //TODO use build.value
+                .sorted(Comparator.comparingDouble((Build build) -> build.value).reversed())
                 .collect(Collectors.collectingAndThen(
                         Collectors.toCollection(LinkedHashSet::new),
                         list -> list.stream()
@@ -85,8 +92,33 @@ public class BuildList {
                                 .toList()
                 ))
                 .reversed();
+        
+        buildList = validBuilds;
+        boolean shouldContinue = adjustMinPercents(bI, getBuilds(), avgCoverageByParam);
+        
+        // If we hit max retries or should stop, and no valid builds found, return best available
+        if (!shouldContinue && buildList.isEmpty() && bI.retryCount >= BuildInfo.MAX_RETRIES) {
+            System.out.println("No valid builds found after max retries. Returning best available builds.");
+            
+            // Get the best builds even if they don't meet all requirements
+            List<Build> allBuilds = new ArrayList<>();
+            buildList.forEach(build -> {
+                build.calculateManualSkillPoints(bI);
+                bI.getValue(build);
+                allBuilds.add(build);
+            });
+            
+            buildList = allBuilds.stream()
+                    .sorted(Comparator.comparingDouble((Build build) -> build.value).reversed())
+                    .limit(bI.getOutputQuantity())
+                    .collect(Collectors.toList())
+                    .reversed();
+            
+            return true; // Stop retrying
+        }
 
-        return adjustMinPercents(bI, getBuilds(), avgCoverageByParam);
+        bI.attemptCount++;
+        return shouldContinue;
         /*
         if (bI.bestBuilds == null && buildList.isEmpty()) {
             avgCoverageByParam.forEach((param, avg) -> System.out.println("Average coverage for " + param.parameter + param.identification + ": " + avg));
@@ -121,6 +153,7 @@ public class BuildList {
 
          */
     }
+
     public static boolean adjustMinPercents(
             BuildInfo bI,
             List<Build> buildList,
@@ -130,56 +163,87 @@ public class BuildList {
         boolean foundBetter = (bI.bestBuilds == null
                 || (!buildList.isEmpty() && buildList.getFirst().value > bI.bestBuilds.getBuilds().getFirst().value));
 
+        // Increment retry count
+        bI.retryCount++;
+        
         if (noBestYet) {
-            // === Parameters you can tweak ===
-            final double TARGET = 1.0;
-            final double MIN_COVERAGE = 0.05; // clamp coverage to avoid 0 or large division
-            final double DAMPING = 0.4;       // 0..1, 1 = full update instantly, lower = slower
-            final double MIN_MULT = 0.01;      // lower bound on multipliers
-            final double MAX_MULT = 500.0;     // upper bound on multipliers
-
-            // === Build raw adjustment factors for each parameter ===
-            Map<BuildParameter, Double> factors = new HashMap<>();
-            for (Map.Entry<BuildParameter, Double> e : avgCoverageByParam.entrySet()) {
-                double avg = e.getValue();
-                double safeAvg = Math.max(avg, MIN_COVERAGE);
-                double f = TARGET / safeAvg; // >1 if avg < target
-                factors.put(e.getKey(), f);
-                System.out.printf("Average coverage for %s%s: %.3f -> factor %.3f%n",
-                        e.getKey().parameter, e.getKey().identification, avg, f);
+            BuildProgressInfo.addAAttempt(bI.getId(), "No valid builds found (attempt " + bI.retryCount + "/" + BuildInfo.MAX_RETRIES + ")");
+            
+            // If we've tried too many times, give up
+            if (bI.retryCount >= BuildInfo.MAX_RETRIES) {
+                BuildProgressInfo.addAAttempt(bI.getId(), "Max retries reached. No builds can meet all requirements.");
+                return true; // Stop searching
             }
+            
+            final double MIN_MULT = 0.1;
+            // No max multiplier cap - let it go as high as needed
+            
+            // Calculate intelligent multiplier adjustments
+            for (Map.Entry<BuildParameter, Double> entry : avgCoverageByParam.entrySet()) {
+                BuildParameter param = entry.getKey();
+                double avgCoverage = entry.getValue();
+                double currentMult = bI.minPercents.getOrDefault(param, 1.0);
+                
+                double newMult = currentMult;
+                
+                if (avgCoverage < 1.0) {
+                    // Calculate how much we need to increase the multiplier
+                    double deficit = 1.0 - avgCoverage; // 0.0 to 1.0
+                    
+                    // Smart adjustment: larger deficits need exponentially more emphasis
+                    // Small deficits (0.9 coverage) -> ~1.5x multiplier
+                    // Medium deficits (0.5 coverage) -> ~4x multiplier  
+                    // Large deficits (0.1 coverage) -> ~20x multiplier
+                    double adjustmentFactor;
+                    if (deficit < 0.2) {
+                        adjustmentFactor = 1.0 + deficit * 2.5; // Gentle increase
+                    } else if (deficit < 0.6) {
+                        adjustmentFactor = 1.5 + (deficit - 0.2) * 6.25; // Moderate increase 
+                    } else {
+                        adjustmentFactor = 4.0 + (deficit - 0.6) * 40.0; // Aggressive increase
+                    }
+                    
+                    newMult = currentMult * adjustmentFactor;
+                    
+                } else if (avgCoverage > 1.2) {
+                    // Over-achieving this requirement, can reduce emphasis slightly
+                    newMult = currentMult * 0.9;
+                } else {
+                    // Close to target, small increase for stability
+                    newMult = currentMult * 1.02;
+                }
+                
+                // Only apply minimum multiplier limit, no maximum
+                newMult = Math.max(MIN_MULT, newMult);
+                bI.minPercents.put(param, newMult);
 
-            // === Compute geometric mean to normalize scale ===
-            double logSum = factors.values().stream().mapToDouble(Math::log).sum();
-            double geoMean = Math.exp(logSum / Math.max(1, factors.size()));
-
-            // === Apply damped, normalized, clamped updates ===
-            bI.minPercents.replaceAll((param, oldMult) -> {
-                double f = factors.getOrDefault(param, 1.0);
-                double normalizedFactor = f / geoMean;
-                double newMult = oldMult * Math.pow(normalizedFactor, DAMPING);
-                newMult = Math.max(MIN_MULT, Math.min(MAX_MULT, newMult));
-                return newMult;
-            });
-
-            System.out.println("Updated multipliers (normalized/damped): " + bI.minPercents);
-            return false;
+                //TODO
+                System.out.printf("%s%s: coverage=%.3f, mult %.3f -> %.3f (%.1fx adjustment)%n",
+                        param.parameter, param.identification != null ? param.identification : "",
+                        avgCoverage, currentMult, newMult, newMult / currentMult);
+            }
+            
+            return false; // Continue searching
 
         } else if (foundBetter) {
-            // === Record the new best and gently decay multipliers ===
+            // Found better builds - record them and reduce multipliers to focus more on maximizing value
             bI.bestBuilds = new BuildList(buildList);
-            System.out.println("New best value: " + bI.bestBuilds.getBuilds().getFirst().value);
-
-            bI.minPercents.replaceAll((param, value) -> {
-                double decayed = value * 0.9;
-                return Math.max(0.1, decayed); // optional clamp
+            BuildProgressInfo.addAAttempt(bI.getId(), "Found better builds! Best value: " + bI.bestBuilds.getBuilds().getFirst().value);
+            
+            final double DECAY_FACTOR = 0.8; // Reduce emphasis on minimums to focus more on maximizing value
+            final double MIN_MULT = 0.05;
+            
+            bI.minPercents.replaceAll((param, currentMult) -> {
+                double newMult = currentMult * DECAY_FACTOR;
+                return Math.max(MIN_MULT, newMult);
             });
 
-            System.out.println("Updated multipliers (decay): " + bI.minPercents);
-            return false;
+            return false; // Continue searching with adjusted multipliers
         }
 
-        return true; // nothing changed
+        // No improvement - stop searching
+        BuildProgressInfo.addAAttempt(bI.getId(), "No improvement found. Stopping search.");
+        return true;
     }
 
     // Helper to run expand + prune async and return a future

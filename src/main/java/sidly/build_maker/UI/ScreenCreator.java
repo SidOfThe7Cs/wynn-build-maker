@@ -134,12 +134,17 @@ public class ScreenCreator {
 
 
             JSpinner quantityPerIterationSelector = new JSpinner(new SpinnerNumberModel(200, 20, 1000, 25));
-            Dimension spinnerSize = new Dimension(60, quantityPerIterationSelector.getPreferredSize().height);
+            Dimension spinnerSize = new Dimension(50, quantityPerIterationSelector.getPreferredSize().height);
             quantityPerIterationSelector.setPreferredSize(spinnerSize);
             quantityPerIterationSelector.setMaximumSize(spinnerSize);
+
             JSpinner quantityToOutputSelector = new JSpinner(new SpinnerNumberModel(3, 1, 20, 1));
             quantityToOutputSelector.setPreferredSize(spinnerSize);
             quantityToOutputSelector.setMaximumSize(spinnerSize);
+
+            JSpinner levelSelector = new JSpinner(new SpinnerNumberModel(106, 1, 106, 1));
+            levelSelector.setPreferredSize(spinnerSize);
+            levelSelector.setMaximumSize(spinnerSize);
 
             JLabel iterationQuantityLabel = new JLabel("Quantity per iteration");
             iterationQuantityLabel.setForeground(Color.WHITE);
@@ -150,15 +155,21 @@ public class ScreenCreator {
             buildQuantityLabel.setForeground(Color.WHITE);
             buildQuantityLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
+            JLabel levelSelectorLabel = new JLabel("Select max level");
+            levelSelectorLabel.setForeground(Color.WHITE);
+            levelSelectorLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+
             List<Pair<JComponent, JComponent>> settings = Arrays.asList(
                     new Pair<>(iterationQuantityLabel, quantityPerIterationSelector),
-                    new Pair<>(buildQuantityLabel, quantityToOutputSelector)
+                    new Pair<>(buildQuantityLabel, quantityToOutputSelector),
+                    new Pair<>(levelSelectorLabel, levelSelector)
             );
             JPanel buildSettingsPanel = getLabeledComponentsPanel(settings);
 
             List<Pair<JComponent, JComponent>> checkBoxes = Arrays.asList(
                     new Pair<>(new JLabel("Allow Crafteds?"), new JCheckBox("")),
-                    new Pair<>(new JLabel("Allow Guild Tome?"), new JCheckBox(""))
+                    new Pair<>(new JLabel("Allow Guild Tome?"), new JCheckBox(""){{setSelected(true);}}),
+                    new Pair<>(new JLabel("Allow Mythics?"), new JCheckBox(""){{setSelected(true);}})
             );
             JPanel checkBoxPanel = getLabeledComponentsPanel(checkBoxes);
 
@@ -219,15 +230,15 @@ public class ScreenCreator {
                                 (double) getValueFromColumn(elementPanel, 4),
                                 (double) getValueFromColumn(elementPanel, 5)
                         ))
+                        .level((int) levelSelector.getValue())
+                        .allowMythics((boolean) getValueFromColumn(checkBoxPanel, 2))
                         .build();
 
 
                 StringBuilder errorPopup = new StringBuilder();
 
-                boolean atLeastOneMaximum = buildParameters.getMax() != null;
-                if (!atLeastOneMaximum) {
-                    errorPopup.append("Please select at least one parameter to maximize\n");
-                }
+                if (buildParameters.getMax() == null) errorPopup.append("Please select at least one parameter to maximize\n");
+                if (buildParameters.multipleMax()) errorPopup.append("Please only select one parameter to maximize\n");
 
                 if (buildParameters.contains(Parameter.SPELL_DAMAGE)) { // TODO melee
                     if (buildStart.getWeapon() == null) {
@@ -250,29 +261,24 @@ public class ScreenCreator {
                 }
 
                 bI.setProgressCallback(progress -> SwingUtilities.invokeLater(() -> {
-                    String text = bottomLeftTextPane.getText();
-                    text = text.replaceAll(
-                            "\\[" + bI.getId() + "]\\s+Generating\\s+build\\s*\\(.*?\\)",
-                            "[" + bI.getId() + "] Generating build (" + progress + ")"
-                    );
-                    bottomLeftTextPane.setText(text);
+                    bottomLeftTextPane.setText(BuildProgressInfo.getAll());
                 }));
 
-                appendText(bottomLeftTextPane, "[" + bI.getId() + "] Generating build (0%) ");
-                appendClickable(bottomLeftTextPane, "Show", Color.BLUE, () -> {
-                    BuildList buildList = ScreenCreator.allGeneratedBuilds.get(bI.getId());
-                    if (buildList != null) {
-                        rightSideTextPane.setText("");
-                        appendBuildList(rightSideTextPane, buildList);
-                    }
-                    else JOptionPane.showMessageDialog(
-                            frame,
-                            "Build not found!",
-                            "Error",
-                            JOptionPane.ERROR_MESSAGE
-                    );
-                });
-                appendText(bottomLeftTextPane, "\n" + buildParameters + "\n" + bI + "\n");
+                BuildProgressInfo.allBuilds.put(bI.getId(), new BuildProgressInfo(
+                        buildParameters,
+                        bI,
+                        () -> {
+                            //BuildList buildList = ScreenCreator.allGeneratedBuilds.get(bI.getId());
+                            if (bI.bestBuilds != null) {
+                                rightSideTextPane.setText("");
+                                appendBuildList(rightSideTextPane, bI);
+                            } else JOptionPane.showMessageDialog(
+                                    frame,
+                                    "Build not found!",
+                                    "Error",
+                                    JOptionPane.ERROR_MESSAGE
+                            );
+                        }));
 
                 // Run the build asynchronously
                 CompletableFuture<BuildList> buildListFuture = AsyncUtils.runAsync(() -> Main.generateBuild(bI));
@@ -281,8 +287,8 @@ public class ScreenCreator {
                 buildListFuture.thenAccept(buildList -> SwingUtilities.invokeLater(() -> {
                     bI.end();
                     buildList.timeToBuild = FormatUtils.formatMillisAsHms(bI.getTimePassed());
-                    allGeneratedBuilds.put(bI.getId(), buildList);
-                    appendBuildList(rightSideTextPane, buildList);
+                    allGeneratedBuilds.put(bI.getId(), buildList); //TODO
+                    appendBuildList(rightSideTextPane, bI);
                 })).exceptionally(ex -> {
                     // this is called if generateBuild OR thenAccept throws
                     ex.printStackTrace();
@@ -304,9 +310,9 @@ public class ScreenCreator {
             mainBox.add(elementPanel);
             mainBox.add(Box.createVerticalStrut(8));
 
-            mainBox.add(consumablesLabel);
-            mainBox.add(consumableSelectorPanel);
-            mainBox.add(Box.createVerticalStrut(8));
+            //mainBox.add(consumablesLabel);
+            //mainBox.add(consumableSelectorPanel);
+            //mainBox.add(Box.createVerticalStrut(8));
 
             mainBox.add(buildSettingsPanel);
             mainBox.add(Box.createVerticalStrut(8));
@@ -340,7 +346,7 @@ public class ScreenCreator {
         }
     }
 
-    private static void appendClickable(JTextPane pane, String text, Color color, Runnable onClick) {
+    public static String appendClickable(JTextPane pane, String text, Color color, Runnable onClick) {
         text = text.replace("\n", "<br>");
         String id = "link-" + (linkCounter++);
         linkActions.put(id, onClick);
@@ -348,25 +354,36 @@ public class ScreenCreator {
         // Convert Color -> hex string (#RRGGBB)
         String hex = String.format("#%02x%02x%02x", color.getRed(), color.getGreen(), color.getBlue());
 
-        String htmlLink = "<a href='" + id + "' style='color:" + hex + "; text-decoration: underline;'>"
+        String htmlLink = "<a href='" + id + "' style='color:" + hex + ";'>"
                 + text + "</a>";
         try {
+            if (pane == null) return htmlLink;
             HTMLDocument doc = (HTMLDocument) pane.getDocument();
             doc.insertAfterEnd(doc.getCharacterElement(doc.getLength()), htmlLink);
+            return htmlLink;
         } catch (Exception e) {
             e.printStackTrace();
+            return htmlLink;
         }
     }
 
-    private static void appendBuildList(JTextPane textPane, BuildList buildList) {
+    private static void appendBuildList(JTextPane textPane, BuildInfo bI) {
+        BuildList buildList = bI.bestBuilds;
 
         List<Build> list = buildList.getBuilds();
         for (int i = 0; i < list.size(); i++) {
             Build build = list.get(i);
+            build.setLevel(bI.getLevel());
             appendText(textPane, (list.size() - i) + ".\n");
             appendText(textPane, build.toString());
-            String value = String.format("%.2f", build.value);
-            appendText(textPane, "value: " + value + " (eg: ehp if you selected MAXIMIZE ehp 100%)\n");
+
+            double maximizedValue = bI.getParamList().getMax().getValue(build, bI);
+            appendText(textPane, bI.getParamList().getMax().getName() + " " + maximizedValue + "\n");
+            for (BuildParameter param : bI.getParamList().getMins()) {
+                double value = param.getValue(build, bI);
+                appendText(textPane, param.getName() + " " + value + "\n");
+            }
+
             appendClickable(textPane, "open in wynnbuilder", Color.BLUE, () -> openWebpage(build.getWynnbuilderLink()));
             appendText(textPane, "\n\n");
         }
@@ -585,69 +602,74 @@ public class ScreenCreator {
     }
 
     public static BuildParameterList extractBuildParameters(JPanel paramBox) {
-        // Group components by row
         Map<Integer, Map<Integer, JComponent>> grid = new HashMap<>();
 
         for (Component c : paramBox.getComponents()) {
             if (!(c instanceof JComponent jComp)) continue;
-
             Integer row = (Integer) jComp.getClientProperty("row");
             Integer col = (Integer) jComp.getClientProperty("col");
             if (row == null || col == null) continue;
-
             grid.computeIfAbsent(row, r -> new HashMap<>()).put(col, jComp);
         }
 
         List<BuildParameter> result = new ArrayList<>();
 
-        // for each row of the grid container
         for (var entry : grid.entrySet()) {
             int row = entry.getKey();
             Map<Integer, JComponent> cols = entry.getValue();
 
-            // We only care about rows with 3 or 4 columns
-            if (cols.size() == 3 || cols.size() == 4) {
-                try {
-                    // Extract column 0: Parameter
-                    JComboBox<?> paramBoxComp = (JComboBox<?>) cols.get(0);
-                    Parameter parameter = Parameter.valueOf(paramBoxComp.getSelectedItem().toString());
+            try {
+                // === Column 0: Parameter ===
+                JComboBox<?> paramBoxComp = (JComboBox<?>) cols.get(0);
+                if (paramBoxComp == null) continue;
+                String paramString = String.valueOf(paramBoxComp.getSelectedItem());
+                if (paramString.equals("Add a Parameter")) continue;
+                Parameter parameter = Parameter.valueOf(paramString);
 
-                    Identification identification = null;
-                    int colOffset = 1;
+                Identification identification = null;
+                ParameterSubOption subOption = null;
+                double value = -1;
 
-                    // If Identification column is present
-                    if (cols.size() == 4) {
-                        JComboBox<?> idBoxComp = (JComboBox<?>) cols.get(1);
-                        identification = Identification.valueOf(idBoxComp.getSelectedItem().toString());
-                        colOffset = 2;
-                    }
+                int nextCol = 1;
 
-                    // SubOption
-                    JComboBox<?> subOptComp = (JComboBox<?>) cols.get(colOffset);
-                    ParameterSubOption subOption = ParameterSubOption.valueOf(subOptComp.getSelectedItem().toString());
+                // === If parameter is IDENTIFICATION, column 1 is Identification ===
+                if (parameter == Parameter.IDENTIFICATION) {
+                    JComboBox<?> idBoxComp = (JComboBox<?>) cols.get(nextCol++);
+                    if (idBoxComp == null) continue;
+                    identification = Identification.valueOf(String.valueOf(idBoxComp.getSelectedItem()));
+                }
 
-                    // Value (spinner or combo)
-                    JComponent valueComp = cols.get(colOffset + 1);
-                    double value;
+                // === Next column (if present): SubOption ===
+                JComboBox<?> subOptComp = (JComboBox<?>) cols.get(nextCol);
+                if (subOptComp != null) {
+                    subOption = ParameterSubOption.valueOf(String.valueOf(subOptComp.getSelectedItem()));
+                    nextCol++;
+                }
+
+                // === Value column (optional) ===
+                // Only present if MINIMUM_VALUE
+                if (subOption == ParameterSubOption.MINIMUM_VALUE) {
+                    JComponent valueComp = cols.get(nextCol);
                     if (valueComp instanceof JSpinner spinner) {
                         value = (Double) spinner.getValue();
-                    } else {
-                        continue; // skip invalid
                     }
-
-                    BuildParameter param;
-                    if (identification != null) {
-                        param = new BuildParameter(parameter, identification, subOption, value);
-                    } else {
-                        param = new BuildParameter(parameter, subOption, value);
-                    }
-
-                    result.add(param);
-                } catch (Exception ex) {
-                    // skip invalid rows
-                    System.err.println("Skipping row " + row + " due to error: " + ex.getMessage());
-                    ex.printStackTrace();
+                } else if (subOption == ParameterSubOption.MAXIMIZE) {
+                    value = 0;
                 }
+
+                // === Create BuildParameter ===
+                BuildParameter param;
+                if (identification != null) {
+                    param = new BuildParameter(parameter, identification, subOption, value);
+                } else {
+                    param = new BuildParameter(parameter, subOption, value);
+                }
+
+                result.add(param);
+
+            } catch (Exception ex) {
+                System.err.println("Skipping row " + row + " due to error: " + ex.getMessage());
+                ex.printStackTrace();
             }
         }
 

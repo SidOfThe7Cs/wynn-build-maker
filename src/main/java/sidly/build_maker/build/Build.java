@@ -22,10 +22,19 @@ public class Build {
     private WynnItem ring2 = null;
     private WynnItem ring1 = null;
     private SkillPoints manualAssigned = new SkillPoints();
+    private int level; // this is only updated at the end when displaying
 
     public double value = -2;
     private SkillPoints spReqs = null;
     private List<WynnItem> allItems = null;
+
+    public int getLevel() {
+        return level;
+    }
+
+    public void setLevel(int level) {
+        this.level = level;
+    }
 
     public SkillPoints getManualAssigned() {
         return manualAssigned;
@@ -140,6 +149,7 @@ public class Build {
         this.ring1 = other.ring1;
         this.ring2 = other.ring2;
         this.manualAssigned = new SkillPoints(other.manualAssigned);
+        this.level = other.level;
     }
 
     //TODO may need to make this check if null
@@ -179,7 +189,7 @@ public class Build {
         int total = 0;
         List<WynnItem> allItems = getAllItems();
         for (WynnItem item : allItems) {
-            total += item.getIdentification(id).max;
+            total += item.getIdentification(id).getIdPercent(100);
         }
         return total;
     }
@@ -457,12 +467,10 @@ public class Build {
 
 
     public boolean meetsRequirements(BuildInfo bI) {
-        //return true; // TODO
 
         SkillPoints reqs = getSkillPointReqs();
-        int maxPoints = bI.isGuildTome() ? 204 : 200;
         int pointsNeeded = reqs.totalPositive();
-        if (pointsNeeded > maxPoints || containsIllegalCombination()) return false;
+        if (pointsNeeded > bI.getMaxSp() || containsIllegalCombination()) return false;
 
         for (BuildParameter param : bI.getParamList().getBuildParameters()) {
             if (param.subOption == ParameterSubOption.MINIMUM_VALUE) {
@@ -504,7 +512,7 @@ public class Build {
         SkillPoints reqs = getSkillPointReqs();
         SkillPoints bonus = getBonusSkillPoints(false); // only used to check if above 150
 
-        int remainingTotal = bI.isGuildTome() ? 204 : 200; // TODO add level
+        int remainingTotal = bI.getMaxSp();
 
         // Step 1: assign required points, clamped to 100 per stat
         int strength = Math.min(reqs.strength, 100);
@@ -659,7 +667,7 @@ public class Build {
     private Pair<Double, Double> getBaseDmgRange(Identification id) {
         WynnItem.IdentificationData data = weapon.base.get(id);
         if (data == null) return new Pair<>(0.0, 0.0);
-        return new Pair<>((double) data.min, (double) data.max);
+        return new Pair<>((double) data.getIdPercent(0), (double) data.getIdPercent(100));
     }
 
 

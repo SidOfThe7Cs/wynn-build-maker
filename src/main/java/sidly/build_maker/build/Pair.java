@@ -74,6 +74,13 @@ public record Pair<A, B>(A first, B second) {
         return cast(f, s);
     }
 
+    public Pair<Integer, Integer> roundToInt() {
+        int f = (int) Math.round(toDouble(first));
+        int s = (int) Math.round(toDouble(second));
+        return new Pair<>(f, s);
+    }
+
+
     // Get average of both elements
     public double getAverage() {
         double f = toDouble(first);
@@ -92,7 +99,7 @@ public record Pair<A, B>(A first, B second) {
 
     @Override
     public String toString() {
-        return "Pair[" + first + ", " + second + "]";
+        return "[" + first + ", " + second + "]";
     }
 }
 

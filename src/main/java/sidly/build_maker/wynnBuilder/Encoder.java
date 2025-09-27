@@ -90,14 +90,15 @@ public class Encoder {
         }
 
         // tomes
-        int tomeFlag = (false) ? ENC.TOMES_FLAG.HAS_TOMES : ENC.TOMES_FLAG.NO_TOMES;
+        int tomeFlag = (false) ? ENC.TOMES_FLAG.HAS_TOMES : ENC.TOMES_FLAG.NO_TOMES; // change false to function that returns boolean if build has tomes or not
         buildVec.append(tomeFlag, ENC.TOMES_FLAG.BITLEN);
 
         // skillpoints
         encodeSkillPoints(buildVec, build);
 
-        // max level TODO
-        buildVec.append(ENC.LEVEL_FLAG.MAX, ENC.LEVEL_FLAG.BITLEN);
+        // level
+        buildVec.append(ENC.LEVEL_FLAG.OTHER, ENC.LEVEL_FLAG.BITLEN);
+        buildVec.append(build.getLevel(), 7); // length is dynamic
 
         buildVec.append(0, 1); // NO_ASPECTS
 

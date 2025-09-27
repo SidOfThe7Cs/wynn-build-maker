@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 public class Elements {
     // Helper method to create a combo box with common setup
@@ -83,9 +82,6 @@ public class Elements {
         });
     }
 
-
-
-
     public static JComboBox<String> getParameterSelector(JPanel parent, int row) {
         List<String> options = Arrays.stream(Parameter.values()).map(Enum::name).toList();
         JComboBox<String> combo = createComboBox(options, "Add a Parameter");
@@ -112,9 +108,7 @@ public class Elements {
 
         setupDynamicAction(parent, combo, selected -> {
             ParameterSubOption parameterSubOption = ParameterSubOption.valueOf(selected);
-            if (parameterSubOption == ParameterSubOption.MAXIMIZE_PERCENT) {
-                return getIntSelector();
-            } else if (parameterSubOption == ParameterSubOption.MINIMUM_VALUE) {
+            if (parameterSubOption == ParameterSubOption.MINIMUM_VALUE) {
                 return getIntSelector();
             }
             return null;

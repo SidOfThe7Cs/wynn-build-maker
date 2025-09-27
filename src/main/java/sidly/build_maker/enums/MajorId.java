@@ -109,6 +109,8 @@ public enum MajorId {
     SELF_SUFFICIENT,
     FIXATE,
     HELLFIRE,
+    FAN_THE_HAMMER,
+    WORMHOLE_2,
     UNKNOWN
 
 }

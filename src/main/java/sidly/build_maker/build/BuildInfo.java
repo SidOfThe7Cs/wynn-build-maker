@@ -1,6 +1,8 @@
 package sidly.build_maker.build;
 
 
+import sidly.build_maker.Main;
+import sidly.build_maker.UI.BuildProgressInfo;
 import sidly.build_maker.UI.Parameter;
 import sidly.build_maker.UI.ParameterSubOption;
 import sidly.build_maker.enums.Identification;
@@ -9,6 +11,7 @@ import java.util.*;
 import java.util.function.Consumer;
 
 public class BuildInfo {
+    public static final int MAX_RETRIES = 10; // Prevent infinite loops with intelligent adjustments
     private static int idCounter = 0;
 
     private final BuildParameterList paramList;
@@ -23,9 +26,14 @@ public class BuildInfo {
     private final long startTime;
     private long endTime = 0;
     private final Map<String, Integer> progressCounts = new HashMap<>();
+    private final int level;
+    private final boolean allowMythics;
+    private final int minDura;
 
     public Map<BuildParameter, Double> minPercents = new HashMap<>(); // stored as multipliers
     public BuildList bestBuilds = null;
+    public int retryCount = 0;
+    public int attemptCount = 1;
 
     public void setProgressCallback(Consumer<String> progressCallback) {
         this.progressCallback = progressCallback;
@@ -33,10 +41,17 @@ public class BuildInfo {
 
     public int getId() { return id; }
 
+    public int getMinDura() {
+        return minDura;
+    }
+
     public double getValue(Build build) {
         double maxValue = paramList.getMax().getValue(build, this);
         build.value = maxValue;
-
+        
+        // Count items in build (out of 9 total possible)
+        int itemsInBuild = (int) build.getAllItems().stream().filter(java.util.Objects::nonNull).count();
+        
         List<BuildParameter> mins = new ArrayList<>(paramList.getMins());
         SkillPoints reqs = getBuild().getSkillPointReqs();
         if (reqs.strength > 0) mins.add(new BuildParameter(Parameter.IDENTIFICATION, Identification.RAW_STRENGTH, ParameterSubOption.MINIMUM_VALUE, reqs.strength));
@@ -45,26 +60,88 @@ public class BuildInfo {
         if (reqs.defence > 0) mins.add(new BuildParameter(Parameter.IDENTIFICATION, Identification.RAW_DEFENCE, ParameterSubOption.MINIMUM_VALUE, reqs.defence));
         if (reqs.agility > 0) mins.add(new BuildParameter(Parameter.IDENTIFICATION, Identification.RAW_AGILITY, ParameterSubOption.MINIMUM_VALUE, reqs.agility));
 
-        double score = 0.0;
-        for (BuildParameter minParam : mins) {
-            minPercents.putIfAbsent(minParam, 1.0);
-            double multiplier = minPercents.get(minParam);
-
-            double required = minParam.value;
-            double actual   = minParam.getValue(build, this);
-
-            // normalized ratio: actual / required (treat negatives as 0)
-            double ratio;
-            if (required == 0) ratio = 1.0;
-            else ratio = actual / required;
-
-            ratio = Math.max(ratio, -2.0);
-            ratio = Math.min(ratio, 2.0);
-
-            score += multiplier * ratio;
+        
+        // Handle complete builds (9 items) vs partial builds differently
+        if (itemsInBuild == 9) {
+            // Complete build - check if requirements can be met
+            boolean meetsAllMins = true;
+            double totalDeficit = 0.0;
+            
+            for (BuildParameter minParam : mins) {
+                double required = minParam.value;
+                double actual = minParam.getValue(build, this);
+                if (required > 0 && actual < required) {
+                    meetsAllMins = false;
+                    totalDeficit += (required - actual) / required; // Normalized deficit
+                }
+            }
+            
+            if (meetsAllMins) {
+                // Perfect! Meets all requirements, just return max value
+                build.value = maxValue;
+                return build.value;
+            } else {
+                // Doesn't meet requirements - apply penalty but prioritize max value
+                // Use a moderate penalty that doesn't completely override max value differences
+                double avgMultiplier = minPercents.values().stream().mapToDouble(Double::doubleValue).average().orElse(1.0);
+                double penalty = totalDeficit * avgMultiplier * 10; // Much smaller penalty than before
+                build.value = maxValue - penalty;
+                return build.value;
+            }
+        } else {
+            // Partial build - evaluate based on realistic combinatorial potential
+            // Don't just scale requirements - consider if the combination could realistically meet them
+            
+            double minScore = 0.0;
+            for (BuildParameter minParam : mins) {
+                minPercents.putIfAbsent(minParam, 1.0);
+                double multiplier = minPercents.get(minParam);
+                
+                double required = minParam.value;
+                double actual = minParam.getValue(build, this);
+                
+                // For partial builds, be much more optimistic about meeting requirements
+                // The key insight: if we have some positive contribution, assume we can find 
+                // complementary items to reach the target
+                double ratio;
+                if (required <= 0) {
+                    ratio = 1.0; // No requirement
+                } else if (actual >= required) {
+                    ratio = 1.0; // Already meeting requirement
+                } else if (actual > 0) {
+                    // Partial positive contribution - be optimistic about completing it
+                    // Scale based on how much of the requirement we're meeting so far
+                    double completionRatio = actual / required;
+                    double remainingSlots = 9 - itemsInBuild;
+                    double optimism = Math.min(2.0, 1.0 + remainingSlots * 0.2); // More optimistic with more slots remaining
+                    ratio = completionRatio * optimism;
+                    ratio = Math.min(ratio, 1.2); // Cap optimism
+                } else if (actual >= -required * 0.5) {
+                    // Small negative contribution - can probably be offset
+                    double remainingSlots = 9 - itemsInBuild;
+                    if (remainingSlots >= 3) {
+                        ratio = 0.5; // Neutral - assume we can compensate
+                    } else {
+                        ratio = actual / required; // Less optimistic with fewer slots
+                    }
+                } else {
+                    // Large negative contribution - penalize but not too harshly
+                    ratio = actual / required;
+                    ratio = Math.max(ratio, -1.0); // Cap penalty
+                }
+                
+                minScore += multiplier * ratio;
+            }
+            
+            // Scale the max value based on completion but be more conservative
+            // Don't assume perfect linear scaling
+            double scalingFactor = itemsInBuild > 0 ? 
+                Math.min(9.0 / itemsInBuild, 2.0) : 1.0; // Cap scaling to avoid wild overestimates
+            double scaledMaxValue = maxValue * scalingFactor;
+            
+            build.value = scaledMaxValue + minScore;
+            return build.value;
         }
-
-        return maxValue + score;
     }
 
     // remember to calculate skill points before calling this
@@ -162,21 +239,35 @@ public class BuildInfo {
     }
 
     public void progress(String string, int max) {
-        if (max == 1) {
-            progressCallback.accept(string);
-            return;
-        }
-
         progressCounts.merge(string, 1, Integer::sum);
         int count = progressCounts.getOrDefault(string, 0);
 
         // total attempts = max
-        int attemptNumber = (count / max) + 1;
         int attemptProgress = (count % max) + 1;
 
-        progressCallback.accept(string + " " + attemptProgress + "/" + max + " attempt " + attemptNumber);
+        String progress;
+        if (max == 1) {
+            progress = string + " attempt " + attemptCount;
+        } else progress = string + " " + attemptProgress + "/" + max + " attempt " + attemptCount;
 
+        BuildProgressInfo.setProgress(getId(), progress);
+        progressCallback.accept(""); // this doesnt use the string rn its just an updater
     }
+
+    public int getLevel() {
+        return this.level;
+    }
+
+    public boolean isAllowMythics() {
+        return allowMythics;
+    }
+
+    public int getMaxSp() {
+        int spFromLevel = Math.min(this.level - 1, 100) * 2;
+        if (this.level >= 105 && this.guildTome) return spFromLevel + 4;
+        else return spFromLevel;
+    }
+
 
     public BuildParameterList getParamList() {
         return paramList;
@@ -188,10 +279,6 @@ public class BuildInfo {
 
     public int getOutputQuantity() {
         return outputQuantity;
-    }
-
-    public boolean isGuildTome() {
-        return guildTome;
     }
 
     public Build getBuild() {
@@ -224,6 +311,9 @@ public class BuildInfo {
         this.consumables = builder.consumables;
         this.abilityDamageTypes = builder.abilityDamageTypes;
         this.startTime = builder.startTime;
+        this.level = builder.level;
+        this.allowMythics = builder.allowMythics;
+        this.minDura = builder.minDura;
     }
     public static class Builder {
         private BuildParameterList paramList;
@@ -234,6 +324,9 @@ public class BuildInfo {
         private List<Pair<Identification, Double>> consumables;
         private DamageTypes abilityDamageTypes;
         private long startTime;
+        private int level;
+        private boolean allowMythics;
+        private int minDura;
 
         public Builder paramList(BuildParameterList paramList) {
             this.paramList = paramList;
@@ -267,6 +360,21 @@ public class BuildInfo {
 
         public Builder abilityDamageTypes(DamageTypes dmgTypes) {
             this.abilityDamageTypes = dmgTypes;
+            return this;
+        }
+
+        public Builder level(int level) {
+            this.level = level;
+            return this;
+        }
+
+        public Builder allowMythics(boolean mythics) {
+            this.allowMythics = mythics;
+            return this;
+        }
+
+        public Builder minDura(int durability) {
+            this.minDura = durability;
             return this;
         }
 

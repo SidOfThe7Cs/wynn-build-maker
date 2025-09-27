@@ -26,7 +26,7 @@ public class BuildParameter {
     }
 
     public void multiplyPercent(double multiplier) {
-        if (subOption == ParameterSubOption.MAXIMIZE_PERCENT) {
+        if (subOption == ParameterSubOption.MAXIMIZE) {
             value *= multiplier;
         }
     }
@@ -38,20 +38,19 @@ public class BuildParameter {
             case SPELL_DAMAGE -> ValueFunctions.getSpellDamageValue(build, bI);
             case IDENTIFICATION -> build.getIdentification(identification);
         };
-    };
+    }
+
+    public String getName() {
+        if (parameter == Parameter.IDENTIFICATION) {
+            return identification.name();
+        } else {
+            return parameter.name();
+        }
+    }
 
     @Override
     public String toString() {
-        StringBuilder sb = new StringBuilder();
-
-        if (parameter == Parameter.IDENTIFICATION) {
-            sb.append(identification);
-        } else {
-            sb.append(parameter.name());
-        }
-        sb.append(" ").append(subOption).append(" ").append(value);
-
-        return sb.toString();
+        return getName() + " " + subOption + " " + value;
     }
 
     @Override
