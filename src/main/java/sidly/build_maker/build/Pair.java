@@ -98,8 +98,18 @@ public record Pair<A, B>(A first, B second) {
     }
 
     @Override
+    public int hashCode() {
+        return java.util.Objects.hash(first, second);
+    }
+
+    @Override
     public String toString() {
         return "[" + first + ", " + second + "]";
+    }
+
+    public String toStringAsRange() {
+        if (first.equals(second)) return String.valueOf(first);
+        return first + "to" + second;
     }
 }
 

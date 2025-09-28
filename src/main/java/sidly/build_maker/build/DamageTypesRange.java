@@ -63,7 +63,7 @@ public class DamageTypesRange {
     }
 
     public void applyPercentIds(double main, double elemental, DamageTypes elements) {
-        this.neutral = this.neutral.multiply(1 + main / 100.0);
+        this.neutral = this.neutral.multiply(1 + (main + elements.neutral) / 100.0);
         this.earth   = this.earth.multiply(1 + (main + elemental + elements.earth)   / 100.0);
         this.thunder = this.thunder.multiply(1 + (main + elemental + elements.thunder) / 100.0);
         this.water   = this.water.multiply(1 + (main + elemental + elements.water)   / 100.0);

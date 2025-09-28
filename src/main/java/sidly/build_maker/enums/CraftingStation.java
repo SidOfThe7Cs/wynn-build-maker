@@ -1,13 +1,13 @@
 package sidly.build_maker.enums;
 
-public enum CraftingType {
-    TAILORING,
-    WOODWORKING,
+public enum CraftingStation {
     ARMOURING,
+    TAILORING,
+    JEWELING,
+    WOODWORKING,
+    WEAPONSMITHING,
     SCRIBING,
     ALCHEMISM,
     COOKING,
-    JEWELING,
-    WEAPONSMITHING,
     UNKNOWN
 }

@@ -28,6 +28,20 @@ public class Build {
     private SkillPoints spReqs = null;
     private List<WynnItem> allItems = null;
 
+    public Build setNullSlot(WynnItem item) {
+        Build build = new Build(this);
+        if (build.ring1 == null) build.ring1 = item;
+        else if (build.ring2 == null) build.ring2 = item;
+        else if (build.bracelet == null) build.bracelet = item;
+        else if (build.necklace == null) build.necklace = item;
+        else if (build.helmet == null) build.helmet = item;
+        else if (build.chestplate == null) build.chestplate = item;
+        else if (build.leggings == null) build.leggings = item;
+        else if (build.boots == null) build.boots = item;
+
+        return build;
+    }
+
     public int getLevel() {
         return level;
     }
@@ -617,7 +631,7 @@ public class Build {
         String mainScaling = "SPELL_DAMAGE";
         if (melee) mainScaling = "MAIN_ATTACK_DAMAGE";
         return new DamageTypes(
-                0,
+                getIdentification(Identification.valueOf("NEUTRAL_" + mainScaling)),
 
                 getIdentification(Identification.EARTH_DAMAGE)
                         + getIdentification(Identification.valueOf("EARTH_" + mainScaling))
@@ -645,7 +659,7 @@ public class Build {
         String mainScaling = "SPELL_DAMAGE";
         if (melee) mainScaling = "MAIN_ATTACK_DAMAGE";
         return new DamageTypes(
-                0,
+                getIdentification(Identification.valueOf("RAW_NEUTRAL_" + mainScaling)),
 
                 getIdentification(Identification.RAW_EARTH_DAMAGE)
                         + getIdentification(Identification.valueOf("RAW_EARTH_" + mainScaling)),

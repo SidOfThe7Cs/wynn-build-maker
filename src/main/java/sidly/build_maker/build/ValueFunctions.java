@@ -19,16 +19,39 @@ public class ValueFunctions {
         if (build.getManualAssigned().totalPositive() > MANUAL_ASSIGN_LIMIT) {
             return 0;
         }
-        WynnItem weapon = build.getWeapon();
 
-        DamageTypesRange weaponDmgTypes = build.getWeaponDmgTypes();
-        AttackSpeed attkSpeed = weapon.attackSpeed;
+        DamageTypesRange weaponDmgTypes = bI.getBuild().getWeaponDmgTypes();
+        SkillPoints skillpoints = build.getAllSkillPoints();
 
-        return 1;
+        DamageTypesRange damages = weaponDmgTypes; // apply scaling here if i care
+
+        int spellPercent = build.getIdentification(Identification.DAMAGE) + build.getIdentification(Identification.MAIN_ATTACK_DAMAGE);
+        int rawSpell = build.getIdentification(Identification.RAW_DAMAGE) + build.getIdentification(Identification.RAW_MAIN_ATTACK_DAMAGE);
+        int elementalPercent = build.getIdentification(Identification.ELEMENTAL_DAMAGE) + build.getIdentification(Identification.ELEMENTAL_MAIN_ATTACK_DAMAGE);
+        int rawElemental = build.getIdentification(Identification.RAW_ELEMENTAL_DAMAGE) + build.getIdentification(Identification.RAW_ELEMENTAL_MAIN_ATTACK_DAMAGE);
+        DamageTypes elementPercents = build.getElementPercents(true);
+        DamageTypes elementRaws = build.getElementRaws(true);
+
+        // Apply % modifiers element-wise
+        damages.applyPercentIds(spellPercent, elementalPercent, elementPercents);
+        // apply raw
+        damages.applyRawSpell(rawSpell);
+        damages.applyRawElemental(rawElemental);
+        damages.applyRawIds(elementRaws, 100);
+
+        // apply strength and crits
+        double dmgMulti = skillpoints.getStrengthPercentDamage();
+        double critIncrease = (100.0 + build.getIdentification(Identification.CRITICAL_DAMAGE_BONUS)) * (skillpoints.getCritChance() / 100.0);
+
+        //int attackSpeedId = build.getIdentification(Identification.RAW_ATTACK_SPEED);
+        //AttackSpeed attkSpeed = bI.getBuild().getWeapon().attackSpeed.applyAttackSpeedIdentification(attackSpeedId);
+
+        return damages.getAverage().getTotal() * (1 + (dmgMulti + critIncrease) / 100.0);// * attkSpeed.getHitsPerSeconds(); // dps because multiplied by attk speed
+
+        //TODO user needs to manually assign attack speed as a min value
 
     }
 
-    // TODO refactor after it works
     public static double getSpellDamageValue(Build build, BuildInfo bI) {
         if (build.getManualAssigned().totalPositive() > MANUAL_ASSIGN_LIMIT) {
             return 0;

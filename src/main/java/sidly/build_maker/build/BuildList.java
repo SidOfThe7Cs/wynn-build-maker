@@ -82,9 +82,9 @@ public class BuildList {
         });
         
         // Try to find builds that meet all requirements
-        List<Build> validBuilds = buildList.stream()
-                .filter(build -> build.meetsRequirements(bI))
-                .sorted(Comparator.comparingDouble((Build build) -> build.value).reversed())
+        buildList = buildList.stream()
+                .filter(build1 -> build1.meetsRequirements(bI))
+                .sorted(Comparator.comparingDouble((Build build1) -> build1.value).reversed())
                 .collect(Collectors.collectingAndThen(
                         Collectors.toCollection(LinkedHashSet::new),
                         list -> list.stream()
@@ -92,8 +92,6 @@ public class BuildList {
                                 .toList()
                 ))
                 .reversed();
-        
-        buildList = validBuilds;
         boolean shouldContinue = adjustMinPercents(bI, getBuilds(), avgCoverageByParam);
         
         // If we hit max retries or should stop, and no valid builds found, return best available

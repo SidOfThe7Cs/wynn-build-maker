@@ -3,8 +3,8 @@ package sidly.build_maker.crafteds;
 import sidly.build_maker.WynnItem;
 import sidly.build_maker.build.BuildInfo;
 import sidly.build_maker.build.Pair;
-import sidly.build_maker.enums.Craftable;
-import sidly.build_maker.enums.CraftingType;
+import sidly.build_maker.enums.CraftableType;
+import sidly.build_maker.enums.CraftingStation;
 import sidly.build_maker.enums.Identification;
 import sidly.build_maker.enums.ItemType;
 import sidly.build_maker.WynnItem.*;
@@ -12,8 +12,13 @@ import java.util.*;
 
 public class Crafter {
 
-    private static Map<CraftingType, Set<WynnItem>> allIngredientsByType = new HashMap<>();
-    private static Map<String, WynnItem> allIngredients = new HashMap<>();
+    private static final Map<CraftingStation, Set<WynnItem>> allIngredientsByType = new HashMap<>();
+    private static final Map<String, WynnItem> allIngredients = new HashMap<>();
+    private static final Map<CraftingStation, Set<WynnItem>> allNormalIngredientsByType = new HashMap<>();
+    private static final Map<String, WynnItem> allNormalIngredients = new HashMap<>();
+    public static final Map<CraftingStation, Set<WynnItem>> allMetaIngredientsByType = new HashMap<>();
+    private static final Map<String, WynnItem> allMetaIngredients = new HashMap<>();
+    public static Map<CraftingStation, List<MetaPlacementResult>> allMetaCombinations = new HashMap<>();
 
     public static WynnItem getIng(String name) {
         return allIngredients.get(name);
@@ -24,23 +29,52 @@ public class Crafter {
             WynnItem item = entry.getValue();
             if (item.type != ItemType.INGREDIENT) continue;
 
-            allIngredients.put(entry.getKey(), entry.getValue());
+            boolean isMeta = item.ingredientPositionModifiers != null && item.ingredientPositionModifiers.hasAny();
+
+            // Update the appropriate global maps
+            if (isMeta) {
+                allMetaIngredients.put(entry.getKey(), item);
+            } else {
+                allNormalIngredients.put(entry.getKey(), item);
+            }
+
             if (item.requirements.skills != null) {
-                for (CraftingType type : item.requirements.skills) {
-                    allIngredientsByType
-                            .computeIfAbsent(type, k -> new HashSet<>())
-                            .add(item);
+                for (CraftingStation type : item.requirements.skills) {
+                    if (isMeta) {
+                        allMetaIngredientsByType.computeIfAbsent(type, k -> new HashSet<>()).add(item);
+                    } else {
+                        allNormalIngredientsByType.computeIfAbsent(type, k -> new HashSet<>()).add(item);
+                    }
+                    // Update combined map for all ingredients by type
+                    allIngredientsByType.computeIfAbsent(type, k -> new HashSet<>()).add(item);
                 }
-            } else System.out.println("skills was null");
+            } else {
+                System.out.println("skills was null for " + entry.getKey());
+            }
+
+            // Update combined map for all ingredients
+            allIngredients.put(entry.getKey(), item);
         }
+
+        allMetaCombinations.put(CraftingStation.TAILORING, MetaPlacementResult.findBestMetaPlacement(CraftableType.LEGGINGS));
+        allMetaCombinations.put(CraftingStation.WOODWORKING, MetaPlacementResult.findBestMetaPlacement(CraftableType.WANDS));
+        allMetaCombinations.put(CraftingStation.ARMOURING, MetaPlacementResult.findBestMetaPlacement(CraftableType.HELMETS));
+        allMetaCombinations.put(CraftingStation.SCRIBING, MetaPlacementResult.findBestMetaPlacement(CraftableType.SCROLLS));
+        allMetaCombinations.put(CraftingStation.ALCHEMISM, MetaPlacementResult.findBestMetaPlacement(CraftableType.POTIONS));
+        allMetaCombinations.put(CraftingStation.COOKING, MetaPlacementResult.findBestMetaPlacement(CraftableType.FOOD));
+        allMetaCombinations.put(CraftingStation.JEWELING, MetaPlacementResult.findBestMetaPlacement(CraftableType.RINGS));
+        allMetaCombinations.put(CraftingStation.WEAPONSMITHING, MetaPlacementResult.findBestMetaPlacement(CraftableType.SPEARS));
     }
+
     public static void test(){
         //System.out.println(allIngredients.get(CraftingType.JEWELING).stream().filter(wynnItem -> wynnItem.ingredientPositionModifiers.hasAny()).toList());
         String[] ings = {"Decaying Heart", "Bob's Tear", "Negative Rafflesia", "Atmospheric Aspect", "Atmospheric Aspect", "Atmospheric Aspect"};
-        craftItem(new Recipe(ings, CraftingType.TAILORING, Craftable.LEGGINGS, 3, 105));
+        craftItem(new Recipe(ings, CraftableType.LEGGINGS, 3, 105));
+
+        System.out.println(getMetaIngRecipesSummary());
     }
 
-    private static CraftedItem craftItem(Recipe recipe) {
+    public static CraftedItem craftItem(Recipe recipe) {
 
         CraftedItem crafted = new CraftedItem();
         Constants.RecipeRange recipeData = Constants.getByLevel(recipe.getLevel());
@@ -59,11 +93,10 @@ public class Crafter {
         for (int i = 0; i < recipe.getIngredients().length; i++) {
             WynnItem ing = recipe.getIngredients()[i];
             if (ing == null) {
-                System.out.println("could find ing named " + ing.name);
-                return crafted;
+                continue;
             }
-            if (!ing.requirements.skills.contains(recipe.getType())) {
-                System.out.println("cannot use " + ing.name + " for " + recipe.getType());
+            if (!ing.requirements.skills.contains(recipe.getType().getStation())) {
+                System.out.println("cannot use " + ing.name + " for " + recipe.getType().getStation());
                 return crafted;
             }
             int levelReq = ing.requirements.level;
@@ -104,7 +137,7 @@ public class Crafter {
         Pair<Integer, Integer> health = recipeData.health().multiply(Constants.getMaterialMultiplier(recipe.getMaterialTier()));
         crafted.baseHealth = health.multiply(3.0/4.0).roundToInt(); // i have no idea why
 
-        System.out.println(crafted.getPrintable());
+        //System.out.println(crafted.getPrintable());
 
         return crafted;
     }
@@ -116,13 +149,39 @@ public class Crafter {
         return durabilityBase.add(durabilityModifier).roundToInt();
     }
 
-    public List<CraftedItem> craftTopItems(BuildInfo bI, Craftable type) {
+    public static List<CraftedItem> craftTopItems(BuildInfo bI, CraftableType type) {
         List<CraftedItem> results = new ArrayList<>();
 
         int minDura = bI.getMinDura();
+        Set<WynnItem> normalIng = allNormalIngredientsByType.get(type.getStation());
+        List<MetaPlacementResult> metaPlacementResults = allMetaCombinations.get(type.getStation());
+
 
         return results;
     }
 
+    public static String getMetaIngRecipesSummary() {
+        StringBuilder sb = new StringBuilder();
+
+        for (CraftingStation station : CraftingStation.values()) {
+            sb.append("**").append(station).append("**\n");
+
+            List<MetaPlacementResult> combos = allMetaCombinations.getOrDefault(station, List.of());
+
+            // Sort descending by total effectiveness
+            List<MetaPlacementResult> sorted = combos.stream()
+                    .sorted(Comparator.comparingDouble(MetaPlacementResult::getTotalEffectiveness).reversed())
+                    .toList();
+
+            sorted.stream().limit(10).forEach(sb::append);
+
+            sb.append("\n**").append(station).append(" (for flipping)**\n");
+            sorted.stream().skip(Math.max(0, sorted.size() - 4)).forEach(sb::append);
+
+            sb.append("\n"); // separate each enum by a blank line
+        }
+
+        return sb.toString();
+    }
 
 }

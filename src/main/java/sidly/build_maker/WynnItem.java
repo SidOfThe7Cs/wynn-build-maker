@@ -38,7 +38,7 @@ public class WynnItem {
     public ItemOnlyIDs itemOnlyIDs;  // Ingredients
 
     public Map<MajorId, String> majorIds; // majorId -> description  #Uses API Markup parser
-    public List<Craftable> craftable;
+    public List<CraftableType> craftable;
 
     public int powderSlots;
     public String lore;
@@ -334,15 +334,32 @@ public class WynnItem {
         public int agility;
         public Quest quest;
         public ClassList classRequirement;
-        public List<CraftingType> skills; // ingredients
+        public List<CraftingStation> skills; // ingredients
 
         public static class LevelRange {
             public int min;
             public int max;
 
             @Override
+            public boolean equals(Object o) {
+                if (this == o) return true;
+                if (!(o instanceof LevelRange that)) return false;
+                return min == that.min && max == that.max;
+            }
+
+            @Override
+            public int hashCode() {
+                return Objects.hash(min, max);
+            }
+
+            @Override
             public String toString() {
                 return min + "-" + max;
+            }
+
+            public String toStringAsRange() {
+                if (min == max) return String.valueOf(min);
+                return min + "to" + max;
             }
         }
 
@@ -352,6 +369,41 @@ public class WynnItem {
             this.intelligence = other.intelligenceRequirement;
             this.defence = other.defenceRequirement;
             this.agility = other.agilityRequirement;
+        }
+
+        public boolean isEmpty() {
+            return  level == 0 &&
+                    levelRange == null &&
+                    strength <= 0 &&
+                    dexterity <= 0 &&
+                    intelligence <= 0 &&
+                    defence <= 0 &&
+                    agility <= 0 &&
+                    quest == null &&
+                    classRequirement == null &&
+                    (skills == null || skills.isEmpty());
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof Requirements other)) return false;
+            return level == other.level &&
+                    strength == other.strength &&
+                    dexterity == other.dexterity &&
+                    intelligence == other.intelligence &&
+                    defence == other.defence &&
+                    agility == other.agility &&
+                    quest == other.quest &&
+                    classRequirement == other.classRequirement &&
+                    Objects.equals(levelRange, other.levelRange) &&
+                    Objects.equals(skills, other.skills);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(level, levelRange, strength, dexterity, intelligence,
+                    defence, agility, quest, classRequirement, skills);
         }
 
         @Override
@@ -371,6 +423,24 @@ public class WynnItem {
 
             return sb.toString().trim();
         }
+
+        public String toStringInline() {
+            StringBuilder sb = new StringBuilder();
+
+            if (level > 0) sb.append("level=").append(level).append(" ");
+            if (levelRange != null) sb.append("levelRange=").append(levelRange.toStringAsRange()).append(" ");
+            if (strength > 0) sb.append("strength=").append(strength).append(" ");
+            if (dexterity > 0) sb.append("dexterity=").append(dexterity).append(" ");
+            if (intelligence > 0) sb.append("intelligence=").append(intelligence).append(" ");
+            if (defence > 0) sb.append("defence=").append(defence).append(" ");
+            if (agility > 0) sb.append("agility=").append(agility).append(" ");
+            if (quest != null) sb.append("quest=").append(quest).append(" ");
+            if (classRequirement != null) sb.append("classRequirement=").append(classRequirement).append(" ");
+            if (skills != null && !skills.isEmpty()) sb.append("skills=").append(skills).append(" ");
+
+            return sb.toString().trim();
+        }
+
     }
 
     public static class Coords {
@@ -448,8 +518,30 @@ public class WynnItem {
         }
 
         @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof IdentificationData other)) return false;
+            return this.min == other.min &&
+                    this.max == other.max &&
+                    this.raw == other.raw;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Integer.hashCode(min);
+            result = 31 * result + Integer.hashCode(max);
+            result = 31 * result + Integer.hashCode(raw);
+            return result;
+        }
+
+        @Override
         public String toString() {
             return "[min=" + min + ", max=" + max + ", raw=" + raw + "]";
+        }
+
+        public String toStringAsRange() {
+            if (min == max) return String.valueOf(min);
+            return min + "to" + max;
         }
 
     }

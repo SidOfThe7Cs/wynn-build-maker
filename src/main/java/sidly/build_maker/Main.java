@@ -5,6 +5,7 @@ import sidly.build_maker.UI.ParameterSubOption;
 import sidly.build_maker.UI.ScreenCreator;
 import sidly.build_maker.build.*;
 import sidly.build_maker.crafteds.Crafter;
+import sidly.build_maker.enums.CraftableType;
 import sidly.build_maker.enums.Identification;
 import sidly.build_maker.enums.ItemType;
 import sidly.build_maker.enums.Rarity;
@@ -87,6 +88,8 @@ public class Main {
                 .guildTome(true)
                 .paramList(testParamList)
                 .build();
+
+        Crafter.craftTopItems(testBi, CraftableType.LEGGINGS);
 
         /*
         // Run the actual build optimization
@@ -410,12 +413,14 @@ powders on weapon
 
 skill point reqs are not the same as wynncraft (test) https://wynnbuilder.github.io/crafter/#4OaSOWnegegegmc81
 
-add crafteds
+add crafteds (including wynnbuilder support with hasH)
 duracbility min param
 add healing as a parameter
 Mana parameter with -cost reductions and mr and ms and intelligence (-cost reductions should be a selector for what spell number your using that tells you what that spell is for each class)
 Item banlist
 add a param for default id percent
+
+current builder doesn really work with main attack damage because it filters out to only items with attack speed i think
 
 List ingredients and there drop data
 not sure if secondary combines are async

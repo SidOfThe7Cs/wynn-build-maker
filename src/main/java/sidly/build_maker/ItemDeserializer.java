@@ -43,9 +43,9 @@ public class ItemDeserializer implements JsonDeserializer<WynnItem> {
                     Rarity.class,
                     Identification.class,
                     MajorId.class,
-                    Craftable.class,
+                    CraftableType.class,
                     DropRestriction.class,
-                    CraftingType.class
+                    CraftingStation.class
             );
 
             // after deserializing

@@ -40,4 +40,15 @@ public class FormatUtils {
         return input.replaceAll("[^\\x00-\\x7F]", "");
     }
 
+    public static double ignoreFloatingPointErrors(double value) {
+        if (Double.isNaN(value) || Double.isInfinite(value) || value == 0.0) return value;
+
+        // Define a tiny epsilon for floating-point noise
+        double epsilon = 1e-14;
+
+        // Round to nearest epsilon multiple
+        return Math.round(value / epsilon) * epsilon;
+    }
+
+
 }

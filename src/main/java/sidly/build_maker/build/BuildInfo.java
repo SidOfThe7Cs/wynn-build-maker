@@ -1,7 +1,5 @@
 package sidly.build_maker.build;
 
-
-import sidly.build_maker.Main;
 import sidly.build_maker.UI.BuildProgressInfo;
 import sidly.build_maker.UI.Parameter;
 import sidly.build_maker.UI.ParameterSubOption;
@@ -45,6 +43,7 @@ public class BuildInfo {
         return minDura;
     }
 
+    // remember to calculate skill points before calling this
     public double getValue(Build build) {
         double maxValue = paramList.getMax().getValue(build, this);
         build.value = maxValue;
@@ -94,7 +93,7 @@ public class BuildInfo {
             
             double minScore = 0.0;
             for (BuildParameter minParam : mins) {
-                minPercents.putIfAbsent(minParam, 1.0);
+                minPercents.putIfAbsent(minParam, 0.0);
                 double multiplier = minPercents.get(minParam);
                 
                 double required = minParam.value;
@@ -142,100 +141,6 @@ public class BuildInfo {
             build.value = scaledMaxValue + minScore;
             return build.value;
         }
-    }
-
-    // remember to calculate skill points before calling this
-    public double getValueDep(Build build) {
-        double maxValue =  paramList.getMax().getValue(build, this);
-        build.value = maxValue;
-        List<BuildParameter> mins = new ArrayList<>(paramList.getMins());
-        SkillPoints reqs = getBuild().getSkillPointReqs();
-        if (reqs.strength > 0) mins.add(new BuildParameter(Parameter.IDENTIFICATION, Identification.RAW_STRENGTH, ParameterSubOption.MINIMUM_VALUE, reqs.strength));
-        if (reqs.dexterity > 0) mins.add(new BuildParameter(Parameter.IDENTIFICATION, Identification.RAW_DEXTERITY, ParameterSubOption.MINIMUM_VALUE, reqs.dexterity));
-        if (reqs.intelligence > 0) mins.add(new BuildParameter(Parameter.IDENTIFICATION, Identification.RAW_INTELLIGENCE, ParameterSubOption.MINIMUM_VALUE, reqs.intelligence));
-        if (reqs.defence > 0) mins.add(new BuildParameter(Parameter.IDENTIFICATION, Identification.RAW_DEFENCE, ParameterSubOption.MINIMUM_VALUE, reqs.defence));
-        if (reqs.agility > 0) mins.add(new BuildParameter(Parameter.IDENTIFICATION, Identification.RAW_AGILITY, ParameterSubOption.MINIMUM_VALUE, reqs.agility));
-
-        double score = 0;
-        for (BuildParameter minParam : mins) {
-            minPercents.putIfAbsent(minParam, 1.0);
-            double multiplier = minPercents.get(minParam);
-            double value = multiplier > 0 ? minParam.getValue(build, this) * multiplier : 0.0;
-            score += value;
-        }
-        return score + maxValue;
-
-
-        /*
-        boolean debug = false;
-
-        // === Current build state ===
-        double rawValue   = paramList.getMax().getValue(build, this);
-        int itemsInBuild  = (int) build.getAllItems().stream().filter(Objects::nonNull).count();
-        // TODO use items in build to force meeting all different reqs based on if the build is almost conplete or not
-
-        double target = paramList.getMax().value;
-        double scaledValue = rawValue / 9.0 * itemsInBuild;
-        double normalizedValue = scaledValue / target;
-
-        if (debug) System.out.println("raw value: " + rawValue);
-
-        // contribution for specified min-reqs
-        int m = paramList.getMins().size();
-        List<Double> contribList = new ArrayList<>();
-        for (int i = 0; i < m; i++) {
-            BuildParameter param = paramList.getMins().get(i);
-            double val = param.getValue(build, this);
-            double req   = param.value;
-
-            if (req > 0) {
-                double ratio = val / req;
-                contribList.add(Math.min(ratio, 1.0));
-            }
-        }
-
-        // item reqs TODO negative skill points count toward bad
-        SkillPoints bonus = build.getBonusSkillPoints(true);
-        SkillPoints reqs = getBuild().getSkillPointReqs();
-        if(debug) System.out.println("requires" + reqs);
-        if(debug) System.out.println("gives" + bonus);
-        if (reqs.strength > 0)     contribList.add((double) bonus.strength / reqs.strength);
-        if (reqs.dexterity > 0)    contribList.add((double) bonus.dexterity / reqs.dexterity);
-        if (reqs.intelligence > 0) contribList.add((double) bonus.intelligence / reqs.intelligence);
-        if (reqs.defence > 0)      contribList.add((double) bonus.defence / reqs.defence);
-        if (reqs.agility > 0)      contribList.add((double) bonus.agility / reqs.agility);
-
-
-        if(debug) System.out.println(contribList);
-
-        double minContrib = contribList.stream().min(Double::compare).orElse(0.0);
-        double coverageRatio = 9.0 / itemsInBuild;
-        double contribSum = contribList.stream().mapToDouble(Double::doubleValue).sum();
-        double balanceScore = contribSum * minContrib * coverageRatio;
-        balanceScore = (minContrib < 0 && contribSum < 0) ? -Math.abs(balanceScore) : balanceScore; // ensure negative result if both parts are negative
-
-        double score = normalizedValue + balanceScore * normalizedValue;
-        score = (normalizedValue < 0 && balanceScore < 0) ? -Math.abs(score) : score; // ensure negative result if both parts are negative
-
-
-        // === Weighting: scale based on target ===
-        // - Lower target -> shift weight toward balanceScore
-        // - Higher target -> shift weight toward scaledValue
-        double score = normalizedValue + balanceScore;
-
-        if (debug) {
-            System.out.println("minContrib: " + minContrib);
-            System.out.println("coverageRatio: " + coverageRatio);
-            System.out.println("balanceScore: " + balanceScore);
-            System.out.println("scaledValue: " + scaledValue);
-            System.out.println("normalizedValue: " + normalizedValue);
-            //System.out.println("valueRatio: " + valueRatio);
-            System.out.println("final score: " + score);
-        }
-
-        return score;
-
-         */
     }
 
     public void progress(String string, int max) {

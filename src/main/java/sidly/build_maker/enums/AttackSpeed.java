@@ -19,4 +19,18 @@ public enum AttackSpeed {
     AttackSpeed(double hps) {
         this.hitsPerSeconds = hps;
     }
+
+    public AttackSpeed applyAttackSpeedIdentification(int identification) {
+        int newIndex = this.ordinal() + identification;
+
+        // Clamp between SUPER_SLOW and SUPER_FAST
+        int minIndex = AttackSpeed.SUPER_SLOW.ordinal();
+        int maxIndex = AttackSpeed.SUPER_FAST.ordinal();
+
+        if (newIndex < minIndex) newIndex = minIndex;
+        if (newIndex > maxIndex) newIndex = maxIndex;
+
+        return AttackSpeed.values()[newIndex];
+    }
+
 }
