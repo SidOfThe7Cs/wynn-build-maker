@@ -37,6 +37,8 @@ public class BuildParameter {
             case MAIN_ATTACK_DAMAGE -> ValueFunctions.getMainAttackValue(build, bI);
             case SPELL_DAMAGE -> ValueFunctions.getSpellDamageValue(build, bI);
             case IDENTIFICATION -> build.getIdentification(identification);
+            case MANA_SUSTAIN -> build.getManaSustain(bI.getManaSustainInfo());
+            case HEALING -> build.getHealing(bI.isFluidHealingNode());
         };
     }
 

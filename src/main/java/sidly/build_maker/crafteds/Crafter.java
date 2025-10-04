@@ -12,12 +12,12 @@ import java.util.*;
 
 public class Crafter {
 
-    private static final Map<CraftingStation, Set<WynnItem>> allIngredientsByType = new HashMap<>();
-    private static final Map<String, WynnItem> allIngredients = new HashMap<>();
-    private static final Map<CraftingStation, Set<WynnItem>> allNormalIngredientsByType = new HashMap<>();
-    private static final Map<String, WynnItem> allNormalIngredients = new HashMap<>();
+    public static final Map<CraftingStation, Set<WynnItem>> allIngredientsByType = new HashMap<>();
+    public static final Map<String, WynnItem> allIngredients = new HashMap<>();
+    public static final Map<CraftingStation, Set<WynnItem>> allNormalIngredientsByType = new HashMap<>();
+    public static final Map<String, WynnItem> allNormalIngredients = new HashMap<>();
     public static final Map<CraftingStation, Set<WynnItem>> allMetaIngredientsByType = new HashMap<>();
-    private static final Map<String, WynnItem> allMetaIngredients = new HashMap<>();
+    public static final Map<String, WynnItem> allMetaIngredients = new HashMap<>();
     public static Map<CraftingStation, List<MetaPlacementResult>> allMetaCombinations = new HashMap<>();
 
     public static WynnItem getIng(String name) {
@@ -71,7 +71,7 @@ public class Crafter {
         String[] ings = {"Decaying Heart", "Bob's Tear", "Negative Rafflesia", "Atmospheric Aspect", "Atmospheric Aspect", "Atmospheric Aspect"};
         craftItem(new Recipe(ings, CraftableType.LEGGINGS, 3, 105));
 
-        System.out.println(getMetaIngRecipesSummary());
+        //System.out.println(getMetaIngRecipesSummary());
     }
 
     public static CraftedItem craftItem(Recipe recipe) {

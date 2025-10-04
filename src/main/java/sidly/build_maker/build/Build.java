@@ -300,185 +300,7 @@ public class Build {
         }
         spReqs = toAssign;
         return toAssign;
-
-        /*
-        --- this implementation fails in times like if 2 items both require 80 str and give 20str it will be 20 to low ---
-        (also it does know when an item has a req of 0 it means no req, it tries to raise all to 0)
-
-        List<WynnItem> keyItems = new ArrayList<>();
-        for (StatType stat : StatType.values()) {
-            // sort items by this stat's requirement descending
-            List<WynnItem> sorted = new ArrayList<>(items);
-            sorted.sort((a, b) -> Integer.compare(
-                    b.getSkillPointReqs().get(stat),
-                    a.getSkillPointReqs().get(stat)
-            ));
-
-            int currentMax = -1;
-            for (WynnItem item : sorted) {
-                int req = item.getSkillPointReqs().get(stat);
-                if (req <= 0) continue; // skip items with no requirement in this stat
-
-                if (currentMax == -1) {
-                    // always take the top requirement item
-                    keyItems.add(item);
-                    currentMax = req;
-                } else {
-                    // only add if its requirment + bonus is more than the highest req in the build
-                    // if its less this means that we can equip that item and count its points toward itself because we will need to assign that many points anyway
-                    if (req + item.getBonusSkillPoints(true).get(stat) > currentMax) {
-                        keyItems.add(item);
-                        currentMax = req; // update max
-                    }
-                }
-            }
-        }
-
-        SkillPoints manuallyAssigned = new SkillPoints();
-        List<WynnItem> equipped = new ArrayList<>(items); // create mutable list
-        equipped.removeAll(keyItems);                      // remove key items
-
-        SkillPoints totalReqs = new SkillPoints();
-        SkillPoints totalBonus = new SkillPoints();
-        for (WynnItem item : equipped) {
-            totalReqs = SkillPoints.max(totalReqs, item.getSkillPointReqs());
-            totalBonus.add(item.getBonusSkillPoints(true));
-        }
-        SkillPoints diff = SkillPoints.subtract(totalReqs, totalBonus).clampMin(0);
-        manuallyAssigned.add(diff);
-
-
-
-        System.out.println(keyItems);
-        List<String> bestOrder = new ArrayList<>();
-        SkillPoints finalSp = solveEquipOrder(keyItems, manuallyAssigned, SkillPoints.add(totalBonus, manuallyAssigned), new ArrayList<>(), bestOrder);
-        System.out.println(finalSp + " final sp from optimized function");
-        spReqs = finalSp;
-        return finalSp;
-
-         */
     }
-
-
-    public SkillPoints getSkillPointReqsBruteForce() {
-        //--- this implementation is flawless afaik, but it's slow as balls ---
-        if (spReqs != null) return spReqs;
-        List<String> bestOrder = new ArrayList<>();
-        SkillPoints sp = solveEquipOrder(
-                getAllItems(),
-                new SkillPoints(), // manualAssigned so far
-                new SkillPoints(), // totalSp = manualAssigned + bonuses so far
-                new ArrayList<>(), // current order path
-                bestOrder          // will be filled with best path
-        );
-
-        //System.out.println("Best equip order with manual assignment:");
-        //for (String s : bestOrder) System.out.println(s);
-        //System.out.println(sp + " final determined");
-
-        spReqs = sp;
-        return sp;
-    }
-
-    /**
-     * remaining: items still to consider
-     * manualAssigned: manual points assigned so far (per-stat)
-     * totalSp: manualAssigned + bonuses from equipped items so far
-     * currentOrder: path so far (strings)
-     * resultOrder: out parameter - the best order for this call (filled on return)
-     * <p>
-     * returns: minimal manualAssigned SkillPoints needed to equip all items from `remaining`
-     * and fills resultOrder with the equip order (strings) for that minimal assignment.
-     */
-    private SkillPoints solveEquipOrder(
-            List<WynnItem> remaining,
-            SkillPoints manualAssigned,
-            SkillPoints totalSp,
-            List<String> currentOrder,
-            List<String> resultOrder
-    ) {
-        // Make local mutable copies of lists (don't mutate caller lists)
-        List<WynnItem> newRemaining = new ArrayList<>(remaining);
-        List<String> newOrder = new ArrayList<>(currentOrder);
-
-        boolean equippedSomething = false;
-
-        // Auto-equip any items already satisfied by totalSp (manual+bonuses)
-        for (Iterator<WynnItem> it = newRemaining.iterator(); it.hasNext();) {
-            WynnItem item = it.next();
-            if (totalSp.meets(item.getSkillPointReqs())) {
-                // Add item's bonus to totalSp (note: totalSp is a local variable)
-                totalSp = SkillPoints.add(totalSp, item.getBonusSkillPoints(true));
-                it.remove();
-                equippedSomething = true;
-                newOrder.add(item.name + " -> manualAssigned so far: " + manualAssigned);
-            }
-        }
-
-        // If something got equipped, keep resolving (no new manual assigned yet)
-        if (equippedSomething) {
-            return solveEquipOrder(newRemaining, manualAssigned.copy(), totalSp.copy(), newOrder, resultOrder);
-        }
-
-        // If nothing left, we've got a full equip order — return manualAssigned and the order
-        if (newRemaining.isEmpty()) {
-            resultOrder.clear();
-            resultOrder.addAll(newOrder);
-            return manualAssigned.copy();
-        }
-
-        SkillPoints bestManual = null;
-        List<String> bestOrderLocal = new ArrayList<>();
-
-        // Branch on forcing each locked item next
-        for (WynnItem item : newRemaining) {
-            // compute per-stat delta needed to satisfy this item's requirements given current totalSp
-            SkillPoints req = item.getSkillPointReqs();
-            int needStr = req.strength > 0 ? Math.max(0, req.strength - totalSp.strength) : 0;
-            int needDex = req.dexterity > 0 ? Math.max(0, req.dexterity - totalSp.dexterity) : 0;
-            int needInt = req.intelligence > 0 ? Math.max(0, req.intelligence - totalSp.intelligence) : 0;
-            int needDef = req.defence > 0 ? Math.max(0, req.defence - totalSp.defence) : 0;
-            int needAgi = req.agility > 0 ? Math.max(0, req.agility - totalSp.agility) : 0;
-            SkillPoints needed = new SkillPoints(needStr, needDex, needInt, needDef, needAgi);
-
-
-            // newManual = manualAssigned + needed (only the delta is added)
-            SkillPoints newManual = SkillPoints.add(manualAssigned, needed);
-
-            // newTotal = totalSp + needed (now we have enough to equip the item)
-            SkillPoints newTotal = SkillPoints.add(totalSp, needed);
-
-            // equip the item: add its bonus to totalSp for future items
-            newTotal = SkillPoints.add(newTotal, item.getBonusSkillPoints(true));
-
-            // prepare next-remaining list and branch order
-            List<WynnItem> remainingAfter = new ArrayList<>(newRemaining);
-            remainingAfter.remove(item);
-
-            List<String> branchOrder = new ArrayList<>(newOrder);
-            branchOrder.add(item.name + " -> manualAssigned so far: " + newManual);
-
-            // recursively solve branch, collecting its best order into branchResult
-            List<String> branchResult = new ArrayList<>();
-            SkillPoints candidateManual = solveEquipOrder(remainingAfter, newManual, newTotal, branchOrder, branchResult);
-
-            // candidateManual should never be null, but guard just in case
-            if (candidateManual == null) continue;
-
-            if (bestManual == null || candidateManual.isBetterThan(bestManual)) {
-                bestManual = candidateManual;
-                bestOrderLocal = branchResult;
-            }
-        }
-
-        // propagate the best path up
-        if (bestManual != null) {
-            resultOrder.clear();
-            resultOrder.addAll(bestOrderLocal);
-        }
-        return bestManual;
-    }
-
 
     public boolean meetsRequirements(BuildInfo bI) {
 
@@ -502,12 +324,37 @@ public class Build {
         return IllegalCombinations.containsIllegalCombination(itemNames);
     }
 
-    public double calculateEhp() {
-        int totalHealth = 5;
+    public double getManaSustain(ManaSustainInfo sus) {
+        return sus.getSustain(
+                getIdentification(sus.getFlatCostId()),
+                getIdentification(sus.getPercentCostId()),
+                getAllSkillPoints(),
+                getIdentification(Identification.MANA_REGEN),
+                getIdentification(Identification.MANA_STEAL)
+        );
+    }
 
+    public double getHealing(boolean fluidHealing) {
+        double percentOfMax = 0.25; //TODO get this from ability tree
+        double healing = getHealth() * percentOfMax * (1 + getIdentification(Identification.HEALING_EFFICIENCY) / 100.0);
+        if (fluidHealing) {
+            int waterDmg = getIdentification(Identification.WATER_DAMAGE);
+            double multiplier = Math.clamp(1 + waterDmg * 0.3, 1, 1.75);
+            healing *= multiplier;
+        }
+        return healing;
+    }
+
+    private double getHealth() {
+        int totalHealth = 5;
+        for (WynnItem item : getAllItems()) totalHealth += item.getHealth();
+        return totalHealth;
+    }
+
+    public double calculateEhp() {
         boolean assumeConsu = false; // TODO get from bI
         SkillPoints totalSp = assumeConsu ? SkillPoints.add(getAllSkillPoints(), new SkillPoints(30, 36, 24, 30, 30)) : getAllSkillPoints();
-        for (WynnItem item : getAllItems()) totalHealth += item.getHealth();
+
 
         double dmgReduction = totalSp.getDamageReduction();
         double dodgeChance = totalSp.getDodgeChance();
@@ -516,7 +363,7 @@ public class Build {
         double dodgeChanceFraction = dodgeChance / 100.0;
         double dodgeMitigation = 0.9;
 
-        return totalHealth / (
+        return getHealth() / (
                 (1 - dodgeChanceFraction) * dmgReductionFactor +
                         dodgeChanceFraction * (1 - dodgeMitigation)
         );

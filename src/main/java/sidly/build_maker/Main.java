@@ -5,13 +5,12 @@ import sidly.build_maker.UI.ParameterSubOption;
 import sidly.build_maker.UI.ScreenCreator;
 import sidly.build_maker.build.*;
 import sidly.build_maker.crafteds.Crafter;
-import sidly.build_maker.enums.CraftableType;
-import sidly.build_maker.enums.Identification;
-import sidly.build_maker.enums.ItemType;
-import sidly.build_maker.enums.Rarity;
+import sidly.build_maker.enums.*;
 import sidly.build_maker.enums.sub_types.AccessoryType;
 import sidly.build_maker.enums.sub_types.ArmourType;
 import sidly.build_maker.enums.sub_types.WeaponType;
+import sidly.build_maker.manual_item_searching.Ingredients;
+import sidly.build_maker.manual_item_searching.Items;
 import sidly.build_maker.wynnBuilder.Encoder;
 
 import java.util.*;
@@ -29,11 +28,48 @@ public class Main {
     public static Map<AccessoryType, Set<WynnItem>> accessoriesBySubType = new EnumMap<>(AccessoryType.class);
 
     public static void main(String[] args) {
-
         populateDatabases();
+
         Crafter.test();
 
-        ScreenCreator.createMainScreen();
+        { // manual item searching
+            List<WynnItem> testIngs = Ingredients.getIngs(
+                    List.of(Identification.SPELL_DAMAGE,
+                            Identification.RAW_SPELL_DAMAGE
+                    ),
+                    List.of(1.0,
+                            0.1
+                    ),
+                    new SkillPoints(100, 120, 20, 2, 2),
+                    21,
+                    CraftingStation.TAILORING
+            );
+            for (WynnItem ing : testIngs) {
+                StringBuilder sb = new StringBuilder();
+                sb.append(ing.name).append("\n");
+                sb.append(ing.itemOnlyIDs).append("\n");
+                for (Map.Entry<Identification, WynnItem.IdentificationData> entry : ing.identifications.entrySet()) {
+                    sb.append(entry.getKey()).append(" ").append(entry.getValue()).append("\n");
+                }
+
+                System.out.println(sb);
+            }
+
+            List<WynnItem> highestSp = Items.getHighestSp(List.of(
+                            StatType.STRENGTH,
+                            StatType.DEXTERITY,
+                            StatType.INTELLIGENCE
+                    ),
+                    new SkillPoints(79, 79, 20, 0, 0),
+                    ItemType.ARMOUR,
+                    0
+            );
+
+            //System.out.println(highestSp);
+        }
+
+
+        //ScreenCreator.createMainScreen();
 
         Build justFatal = new Build();
         justFatal.setWeapon(itemDatabase.get("Fatal"));
@@ -406,19 +442,21 @@ public class Main {
 
 /*
 TODO
-also check if the RAW_SKILLPOINT param we add gets bonus point that arnt real o rnot
+also check if the RAW_SKILLPOINT param we add gets bonus point that arnt real o rnot (is doesnt appear to count manually assigned) we need to change it somehow
 need a way to force cancel
 color output
 powders on weapon
 
 skill point reqs are not the same as wynncraft (test) https://wynnbuilder.github.io/crafter/#4OaSOWnegegegmc81
+test sustain param
+test main attack param
 
 add crafteds (including wynnbuilder support with hasH)
 duracbility min param
-add healing as a parameter
-Mana parameter with -cost reductions and mr and ms and intelligence (-cost reductions should be a selector for what spell number your using that tells you what that spell is for each class)
 Item banlist
 add a param for default id percent
+major id support (just important ones like sorcery)
+limit assigned per type to 104 with tome
 
 current builder doesn really work with main attack damage because it filters out to only items with attack speed i think
 
@@ -428,6 +466,8 @@ manipulate size of gui to always fit area or add multiple tabs
 add to print in bottom left box everything added
 async getTopItems if i feel like it (also recall it on secondary attemps except dont actually)
 
+support for multiple spell types-numbers
+highlight selectors based on if they are in use or not based on parameters
 assume consumable use
 check for update on launch
 add ability tree support (import from wynnbuild) requires much version controlling :(

@@ -134,27 +134,17 @@ public class ScreenCreator {
 
 
             JSpinner quantityPerIterationSelector = new JSpinner(new SpinnerNumberModel(200, 20, 1000, 25));
-            Dimension spinnerSize = new Dimension(50, quantityPerIterationSelector.getPreferredSize().height);
-            quantityPerIterationSelector.setPreferredSize(spinnerSize);
-            quantityPerIterationSelector.setMaximumSize(spinnerSize);
-
-            JSpinner quantityToOutputSelector = new JSpinner(new SpinnerNumberModel(3, 1, 20, 1));
-            quantityToOutputSelector.setPreferredSize(spinnerSize);
-            quantityToOutputSelector.setMaximumSize(spinnerSize);
-
-            JSpinner levelSelector = new JSpinner(new SpinnerNumberModel(106, 1, 106, 1));
-            levelSelector.setPreferredSize(spinnerSize);
-            levelSelector.setMaximumSize(spinnerSize);
-
             JLabel iterationQuantityLabel = new JLabel("Quantity per iteration");
             iterationQuantityLabel.setForeground(Color.WHITE);
             iterationQuantityLabel.setToolTipText("increasing this will increase the time for the build to generate and also the chance of getting the best possible build");
             iterationQuantityLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
+            JSpinner quantityToOutputSelector = new JSpinner(new SpinnerNumberModel(3, 1, 20, 1));
             JLabel buildQuantityLabel = new JLabel("Top x builds to output");
             buildQuantityLabel.setForeground(Color.WHITE);
             buildQuantityLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
+            JSpinner levelSelector = new JSpinner(new SpinnerNumberModel(106, 1, 106, 1));
             JLabel levelSelectorLabel = new JLabel("Select max level");
             levelSelectorLabel.setForeground(Color.WHITE);
             levelSelectorLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -165,6 +155,55 @@ public class ScreenCreator {
                     new Pair<>(levelSelectorLabel, levelSelector)
             );
             JPanel buildSettingsPanel = getLabeledComponentsPanel(settings);
+
+
+            JSpinner abilityBaseManaCostSelector = new JSpinner(new SpinnerNumberModel(0, 0, 1000, 1));
+            abilityBaseManaCostSelector.setForeground(Color.WHITE);
+            abilityBaseManaCostSelector.setAlignmentX(Component.CENTER_ALIGNMENT);
+            JLabel abilityBaseManaCostLabel = new JLabel("Ability mana cost");
+            abilityBaseManaCostLabel.setForeground(Color.WHITE);
+            abilityBaseManaCostLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+            abilityBaseManaCostLabel.setToolTipText("the base mana cost of the ability whose damages you input");
+
+            JSpinner manaStealEffectivenessSelector = new JSpinner(new SpinnerNumberModel(80, 0, 100, 5));
+            manaStealEffectivenessSelector.setForeground(Color.WHITE);
+            manaStealEffectivenessSelector.setAlignmentX(Component.CENTER_ALIGNMENT);
+            JLabel manaStealEffectivenessLabel = new JLabel("Mana Steal Eff");
+            manaStealEffectivenessLabel.setForeground(Color.WHITE);
+            manaStealEffectivenessLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+            manaStealEffectivenessLabel.setToolTipText("a multiplier to mana steal eg: if you select 80 and have 9/3ms the that's 9/3*(80/100) = 2.4 mana per second");
+
+            JSpinner msBetweenCastsSelector = new JSpinner(new SpinnerNumberModel(1500, 100, 100000, 250));
+            msBetweenCastsSelector.setForeground(Color.WHITE);
+            msBetweenCastsSelector.setAlignmentX(Component.CENTER_ALIGNMENT);
+            JLabel msBetweenCastsLabel = new JLabel("Ms between casts");
+            msBetweenCastsLabel.setForeground(Color.WHITE);
+            msBetweenCastsLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+            msBetweenCastsLabel.setToolTipText("Milliseconds");
+
+            JSpinner spellNumberSelector = new JSpinner(new SpinnerNumberModel(0, 0, 4, 1));
+            spellNumberSelector.setForeground(Color.WHITE);
+            spellNumberSelector.setAlignmentX(Component.CENTER_ALIGNMENT);
+            JLabel spellNumberLabel = new JLabel("Spell number");
+            spellNumberLabel.setForeground(Color.WHITE);
+            spellNumberLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+            spellNumberLabel.setToolTipText("<html>" +
+                    "1 = Arrow-Storm, Totem, Bash, Spin-Attack, Heal<br>" +
+                    "2 = Escape, Haul, Charge, Dash, Teleport<br>" +
+                    "3 = Arrow-Bomb, Aura, Uppercut, Multihit, Meteor<br>" +
+                    "4 = Arrow-Shield, Uproot, War-Scream, Smoke-Bomb, Ice-Snake" +
+                    "</html>");
+ //TODO this above
+            JCheckBox fluidHealingSelector = new JCheckBox();
+            List<Pair<JComponent, JComponent>> sustainSettings = Arrays.asList(
+                    new Pair<>(abilityBaseManaCostLabel, abilityBaseManaCostSelector),
+                    new Pair<>(manaStealEffectivenessLabel, manaStealEffectivenessSelector),
+                    new Pair<>(msBetweenCastsLabel, msBetweenCastsSelector),
+                    new Pair<>(spellNumberLabel, spellNumberSelector),
+                    new Pair<>(new JLabel("Fluid healing node?"), fluidHealingSelector)
+            );
+            JPanel sustainPanel = getLabeledComponentsPanel(sustainSettings);
+
 
             List<Pair<JComponent, JComponent>> checkBoxes = Arrays.asList(
                     new Pair<>(new JLabel("Allow Crafteds?"), new JCheckBox("")),
@@ -218,7 +257,9 @@ public class ScreenCreator {
                 BuildInfo bI = new BuildInfo.Builder()
                         .outputQuantity((int) quantityToOutputSelector.getValue())
                         .perItem((int) quantityPerIterationSelector.getValue())
+                        .allowCrafteds((boolean) getValueFromColumn(checkBoxPanel, 0))
                         .guildTome((boolean) getValueFromColumn(checkBoxPanel, 1))
+                        .allowMythics((boolean) getValueFromColumn(checkBoxPanel, 2))
                         .paramList(buildParameters)
                         .addBuild(buildStart)
                         .consumables(extractConsumables(consumableSelectorPanel))
@@ -231,7 +272,11 @@ public class ScreenCreator {
                                 (double) getValueFromColumn(elementPanel, 5)
                         ))
                         .level((int) levelSelector.getValue())
-                        .allowMythics((boolean) getValueFromColumn(checkBoxPanel, 2))
+                        .fluidHealingNode(fluidHealingSelector.isSelected())
+                        .manaSustainInfo(new ManaSustainInfo((int) abilityBaseManaCostSelector.getValue(),
+                                (int) manaStealEffectivenessSelector.getValue(),
+                                (int) msBetweenCastsSelector.getValue(),
+                                (int) spellNumberSelector.getValue()))
                         .build();
 
 
@@ -240,14 +285,17 @@ public class ScreenCreator {
                 if (buildParameters.getMax() == null) errorPopup.append("Please select at least one parameter to maximize\n");
                 if (buildParameters.multipleMax()) errorPopup.append("Please only select one parameter to maximize\n");
 
-                if (buildParameters.contains(Parameter.SPELL_DAMAGE)) { // TODO melee
-                    if (buildStart.getWeapon() == null) {
-                        errorPopup.append("Please select a weapon\n");
-                    }
+                if (buildParameters.contains(Parameter.SPELL_DAMAGE)) {
+                    if (buildStart.getWeapon() == null) errorPopup.append("Please select a weapon\n");
+                    if (bI.getAbilityDamageTypes().isEmpty()) errorPopup.append("Please select ability damage types\n");
+                }
+                if (buildParameters.contains(Parameter.MAIN_ATTACK_DAMAGE)) {
+                    if (buildStart.getWeapon() == null) errorPopup.append("Please select a weapon\n");
+                }
 
-                    if (bI.getAbilityDamageTypes().isEmpty()) {
-                        errorPopup.append("Please select ability damage types\n");
-                    }
+                if (buildParameters.contains(Parameter.MANA_SUSTAIN)) {
+                    if ((int)abilityBaseManaCostSelector.getValue() == 0) errorPopup.append("please select ability base mana cost\n");
+                    if ((int)spellNumberSelector.getValue() == 0) errorPopup.append("please select spell number \n");
                 }
 
                 if (!errorPopup.toString().isEmpty()) {
@@ -310,6 +358,8 @@ public class ScreenCreator {
             mainBox.add(elementPanel);
             mainBox.add(Box.createVerticalStrut(8));
 
+            mainBox.add(sustainPanel);
+            mainBox.add(Box.createVerticalStrut(8));
             //mainBox.add(consumablesLabel);
             //mainBox.add(consumableSelectorPanel);
             //mainBox.add(Box.createVerticalStrut(8));

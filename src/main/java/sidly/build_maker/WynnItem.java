@@ -314,6 +314,31 @@ public class WynnItem {
             ids.agilityRequirement = (int) Math.floor(this.agilityRequirement * multiplier);
             return ids;
         }
+
+        public SkillPoints getAsSp() {
+            return new SkillPoints(
+                    this.strengthRequirement,
+                    this.dexterityRequirement,
+                    this.intelligenceRequirement,
+                    this.defenceRequirement,
+                    this.agilityRequirement
+            );
+        }
+
+        @Override
+        public String toString() {
+            StringBuilder sb = new StringBuilder();
+
+            if (durabilityModifier != 0) sb.append("durabilityModifier: ").append(durabilityModifier / 1000.0).append("\n");
+            if (strengthRequirement != 0) sb.append("strengthRequirement: ").append(strengthRequirement).append("\n");
+            if (dexterityRequirement != 0) sb.append("dexterityRequirement: ").append(dexterityRequirement).append("\n");
+            if (intelligenceRequirement != 0) sb.append("intelligenceRequirement: ").append(intelligenceRequirement).append("\n");
+            if (defenceRequirement != 0) sb.append("defenceRequirement: ").append(defenceRequirement).append("\n");
+            if (agilityRequirement != 0) sb.append("agilityRequirement: ").append(agilityRequirement).append("\n");
+
+            return sb.toString().trim();
+        }
+
     }
 
     public static class DropMeta {
@@ -335,6 +360,16 @@ public class WynnItem {
         public Quest quest;
         public ClassList classRequirement;
         public List<CraftingStation> skills; // ingredients
+
+        public SkillPoints getSp() {
+            return new SkillPoints(
+                    this.strength,
+                    this.dexterity,
+                    this.intelligence,
+                    this.defence,
+                    this.agility
+            );
+        }
 
         public static class LevelRange {
             public int min;

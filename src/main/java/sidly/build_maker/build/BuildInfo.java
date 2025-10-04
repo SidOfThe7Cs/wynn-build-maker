@@ -9,7 +9,7 @@ import java.util.*;
 import java.util.function.Consumer;
 
 public class BuildInfo {
-    public static final int MAX_RETRIES = 10; // Prevent infinite loops with intelligent adjustments
+    public static final int MAX_RETRIES = 15; // Prevent infinite loops with intelligent adjustments
     private static int idCounter = 0;
 
     private final BuildParameterList paramList;
@@ -27,6 +27,9 @@ public class BuildInfo {
     private final int level;
     private final boolean allowMythics;
     private final int minDura;
+    private final ManaSustainInfo manaSustainInfo;
+    private final boolean fluidHealingNode;
+    private final boolean allowCrafteds;
 
     public Map<BuildParameter, Double> minPercents = new HashMap<>(); // stored as multipliers
     public BuildList bestBuilds = null;
@@ -38,6 +41,18 @@ public class BuildInfo {
     }
 
     public int getId() { return id; }
+
+    public ManaSustainInfo getManaSustainInfo() {
+        return manaSustainInfo;
+    }
+
+    public boolean isAllowCrafteds() {
+        return allowCrafteds;
+    }
+
+    public boolean isFluidHealingNode() {
+        return fluidHealingNode;
+    }
 
     public int getMinDura() {
         return minDura;
@@ -219,6 +234,9 @@ public class BuildInfo {
         this.level = builder.level;
         this.allowMythics = builder.allowMythics;
         this.minDura = builder.minDura;
+        this.manaSustainInfo = builder.manaSustainInfo;
+        this.fluidHealingNode = builder.fluidHealingNode;
+        this.allowCrafteds = builder.allowCrafteds;
     }
     public static class Builder {
         private BuildParameterList paramList;
@@ -232,6 +250,9 @@ public class BuildInfo {
         private int level;
         private boolean allowMythics;
         private int minDura;
+        private ManaSustainInfo manaSustainInfo;
+        private boolean fluidHealingNode;
+        private boolean allowCrafteds;
 
         public Builder paramList(BuildParameterList paramList) {
             this.paramList = paramList;
@@ -278,8 +299,23 @@ public class BuildInfo {
             return this;
         }
 
+        public Builder allowCrafteds(boolean allowCrafteds) {
+            this.allowCrafteds = allowCrafteds;
+            return this;
+        }
+
         public Builder minDura(int durability) {
             this.minDura = durability;
+            return this;
+        }
+
+        public Builder manaSustainInfo(ManaSustainInfo manaSustainInfo) {
+            this.manaSustainInfo = manaSustainInfo;
+            return this;
+        }
+
+        public Builder fluidHealingNode(boolean fluidHealingNode) {
+            this.fluidHealingNode = fluidHealingNode;
             return this;
         }
 
