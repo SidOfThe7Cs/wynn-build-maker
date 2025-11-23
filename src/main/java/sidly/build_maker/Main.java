@@ -1,5 +1,6 @@
 package sidly.build_maker;
 
+import com.google.gson.Gson;
 import sidly.build_maker.UI.Parameter;
 import sidly.build_maker.UI.ParameterSubOption;
 import sidly.build_maker.UI.ScreenCreator;
@@ -13,6 +14,7 @@ import sidly.build_maker.manual_item_searching.Ingredients;
 import sidly.build_maker.manual_item_searching.Items;
 import sidly.build_maker.wynnBuilder.Encoder;
 
+import java.io.File;
 import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -20,6 +22,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class Main {
+    private static File currentDir  = new File(System.getProperty("user.dir"));
+    private static File saveFile = new File(currentDir, "all_items.json");
 
     public static Map<String, WynnItem> itemDatabase;
     public static Map<ItemType, Set<WynnItem>> itemsByType = new EnumMap<>(ItemType.class);
@@ -29,6 +33,16 @@ public class Main {
 
     public static void main(String[] args) {
         populateDatabases();
+        //ManualUpdate.applyUpdate(itemDatabase);
+        //Encoder.getNewItems(itemDatabase);
+
+        /*
+        for (Map.Entry<String, WynnItem> entry : itemDatabase.entrySet()) {
+            if (entry.getKey().startsWith("Novarupta")) {
+                System.out.println(entry.getValue().identifications);
+            }
+        }
+         */
 
         Crafter.test();
 
@@ -52,7 +66,7 @@ public class Main {
                     sb.append(entry.getKey()).append(" ").append(entry.getValue()).append("\n");
                 }
 
-                System.out.println(sb);
+                //System.out.println(sb);
             }
 
             List<WynnItem> highestSp = Items.getHighestSp(List.of(
@@ -60,16 +74,30 @@ public class Main {
                             StatType.DEXTERITY,
                             StatType.INTELLIGENCE
                     ),
-                    new SkillPoints(79, 79, 20, 0, 0),
-                    ItemType.ARMOUR,
+                    new SkillPoints(59, 100, 39, 0, 0),
+                    ArmourType.CHESTPLATE,
+                    null,
                     0
             );
-
             //System.out.println(highestSp);
+
+            /*
+            Set<WynnItem> metaIngs = Ingredients.getMetaIngs(CraftingStation.TAILORING);
+            System.out.println(metaIngs);
+
+            System.out.println(Ingredients.getMetaIngRecipesSummary(Ingredients.findBestFlipping(
+                    CraftableType.BOWS,
+                    10,
+                    Ingredients.FlippingResult.NEGATIVE,
+                    false,
+                    0,
+                    0
+                    )));
+
+             */
         }
 
-
-        //ScreenCreator.createMainScreen();
+        ScreenCreator.createMainScreen();
 
         Build justFatal = new Build();
         justFatal.setWeapon(itemDatabase.get("Fatal"));
@@ -308,10 +336,15 @@ public class Main {
     }
 
     public static void populateDatabases(){
+        Set<String> items = DatabaseSaver.loadSet(saveFile);
+
         itemDatabase = ApiUtils.getItemDatabase();
         Crafter.updateDatabase(itemDatabase);
         Encoder.fetchItemIdsFromGithub();
         ApiUtils.printReport();
+
+        DatabaseSaver.printDifferences(items, itemDatabase.keySet());
+        DatabaseSaver.saveSet(saveFile, itemDatabase.keySet());
 
         // loop through all items in the database
         for (Map.Entry<String, WynnItem> entry : itemDatabase.entrySet()) {

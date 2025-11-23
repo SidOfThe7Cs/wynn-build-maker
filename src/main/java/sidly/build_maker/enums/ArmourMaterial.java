@@ -13,5 +13,6 @@ public enum ArmourMaterial {
     PUMPKIN,
     PALE_DIAMOND,
     CREEPER,
+    JACKOLANTERN,
     UNKNOWN
 }

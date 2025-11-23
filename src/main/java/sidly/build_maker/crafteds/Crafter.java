@@ -8,6 +8,8 @@ import sidly.build_maker.enums.CraftingStation;
 import sidly.build_maker.enums.Identification;
 import sidly.build_maker.enums.ItemType;
 import sidly.build_maker.WynnItem.*;
+import sidly.build_maker.manual_item_searching.Ingredients;
+
 import java.util.*;
 
 public class Crafter {
@@ -18,7 +20,6 @@ public class Crafter {
     public static final Map<String, WynnItem> allNormalIngredients = new HashMap<>();
     public static final Map<CraftingStation, Set<WynnItem>> allMetaIngredientsByType = new HashMap<>();
     public static final Map<String, WynnItem> allMetaIngredients = new HashMap<>();
-    public static Map<CraftingStation, List<MetaPlacementResult>> allMetaCombinations = new HashMap<>();
 
     public static WynnItem getIng(String name) {
         return allIngredients.get(name);
@@ -56,20 +57,31 @@ public class Crafter {
             allIngredients.put(entry.getKey(), item);
         }
 
-        allMetaCombinations.put(CraftingStation.TAILORING, MetaPlacementResult.findBestMetaPlacement(CraftableType.LEGGINGS));
-        allMetaCombinations.put(CraftingStation.WOODWORKING, MetaPlacementResult.findBestMetaPlacement(CraftableType.WANDS));
-        allMetaCombinations.put(CraftingStation.ARMOURING, MetaPlacementResult.findBestMetaPlacement(CraftableType.HELMETS));
-        allMetaCombinations.put(CraftingStation.SCRIBING, MetaPlacementResult.findBestMetaPlacement(CraftableType.SCROLLS));
-        allMetaCombinations.put(CraftingStation.ALCHEMISM, MetaPlacementResult.findBestMetaPlacement(CraftableType.POTIONS));
-        allMetaCombinations.put(CraftingStation.COOKING, MetaPlacementResult.findBestMetaPlacement(CraftableType.FOOD));
-        allMetaCombinations.put(CraftingStation.JEWELING, MetaPlacementResult.findBestMetaPlacement(CraftableType.RINGS));
-        allMetaCombinations.put(CraftingStation.WEAPONSMITHING, MetaPlacementResult.findBestMetaPlacement(CraftableType.SPEARS));
+        /*
+        Ingredients.allMetaCombinations.put(CraftingStation.TAILORING, MetaPlacementResult.findBestMetaPlacement(CraftableType.LEGGINGS));
+        Ingredients.allMetaCombinations.put(CraftingStation.WOODWORKING, MetaPlacementResult.findBestMetaPlacement(CraftableType.WANDS));
+        Ingredients.allMetaCombinations.put(CraftingStation.ARMOURING, MetaPlacementResult.findBestMetaPlacement(CraftableType.HELMETS));
+        Ingredients.allMetaCombinations.put(CraftingStation.SCRIBING, MetaPlacementResult.findBestMetaPlacement(CraftableType.SCROLLS));
+        Ingredients.allMetaCombinations.put(CraftingStation.ALCHEMISM, MetaPlacementResult.findBestMetaPlacement(CraftableType.POTIONS));
+        Ingredients.allMetaCombinations.put(CraftingStation.COOKING, MetaPlacementResult.findBestMetaPlacement(CraftableType.FOOD));
+        Ingredients.allMetaCombinations.put(CraftingStation.JEWELING, MetaPlacementResult.findBestMetaPlacement(CraftableType.RINGS));
+        Ingredients.allMetaCombinations.put(CraftingStation.WEAPONSMITHING, MetaPlacementResult.findBestMetaPlacement(CraftableType.SPEARS));
+
+         */
     }
 
     public static void test(){
+        for (WynnItem ing : allIngredients.values()) {
+            //System.out.println(ing.name);
+        }
+
         //System.out.println(allIngredients.get(CraftingType.JEWELING).stream().filter(wynnItem -> wynnItem.ingredientPositionModifiers.hasAny()).toList());
         String[] ings = {"Decaying Heart", "Bob's Tear", "Negative Rafflesia", "Atmospheric Aspect", "Atmospheric Aspect", "Atmospheric Aspect"};
         craftItem(new Recipe(ings, CraftableType.LEGGINGS, 3, 105));
+
+        String[] ingsTest = {"Decaying Heart", "Elephelk Trunk", "Negative Rafflesia", "Urdar's Stone", "Shattered Dawnlight", "Bottled Fairy"};
+        CraftedItem craftedItem = craftItem(new Recipe(ingsTest, CraftableType.LEGGINGS, 3, 105));
+        System.out.println(craftedItem.getSkillPointReqs());
 
         //System.out.println(getMetaIngRecipesSummary());
     }
@@ -154,34 +166,9 @@ public class Crafter {
 
         int minDura = bI.getMinDura();
         Set<WynnItem> normalIng = allNormalIngredientsByType.get(type.getStation());
-        List<MetaPlacementResult> metaPlacementResults = allMetaCombinations.get(type.getStation());
 
 
         return results;
-    }
-
-    public static String getMetaIngRecipesSummary() {
-        StringBuilder sb = new StringBuilder();
-
-        for (CraftingStation station : CraftingStation.values()) {
-            sb.append("**").append(station).append("**\n");
-
-            List<MetaPlacementResult> combos = allMetaCombinations.getOrDefault(station, List.of());
-
-            // Sort descending by total effectiveness
-            List<MetaPlacementResult> sorted = combos.stream()
-                    .sorted(Comparator.comparingDouble(MetaPlacementResult::getTotalEffectiveness).reversed())
-                    .toList();
-
-            sorted.stream().limit(10).forEach(sb::append);
-
-            sb.append("\n**").append(station).append(" (for flipping)**\n");
-            sorted.stream().skip(Math.max(0, sorted.size() - 4)).forEach(sb::append);
-
-            sb.append("\n"); // separate each enum by a blank line
-        }
-
-        return sb.toString();
     }
 
 }

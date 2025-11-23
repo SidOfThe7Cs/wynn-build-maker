@@ -4,20 +4,20 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import sidly.build_maker.DatabaseSaver;
 import sidly.build_maker.FormatUtils;
 import sidly.build_maker.WynnItem;
 import sidly.build_maker.build.Build;
 import sidly.build_maker.build.SkillPoints;
+import sidly.build_maker.enums.ItemType;
 
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 public class Encoder {
     private static Map<String, Integer> idMap;
@@ -180,6 +180,7 @@ public class Encoder {
     );
 
     public static void fetchItemIdsFromGithub() {
+
         String url = "https://raw.githubusercontent.com/wynnbuilder/wynnbuilder.github.io/master/compress.json";
 
         HttpClient client = HttpClient.newHttpClient();
@@ -221,6 +222,68 @@ public class Encoder {
             idMap = displayNameToId;
         } else {
             System.out.println("Failed to fetch: " + response.statusCode());
+        }
+    }
+
+    public static void getNewItems(Map<String, WynnItem> currentItems) {
+        Map<String, WynnItem> itemsCopy = new HashMap<>(currentItems) {};
+        Set<String> existingItems = new HashSet<>();
+        String url = "https://raw.githubusercontent.com/wynnbuilder/wynnbuilder.github.io/master/compress.json";
+
+        HttpClient client = HttpClient.newHttpClient();
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .GET()
+                .build();
+
+        HttpResponse<String> response;
+        try {
+            response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (IOException | InterruptedException e) {
+            e.printStackTrace();
+            return;
+        }
+
+        if (response.statusCode() == 200) {
+            String json = response.body();
+
+            // Parse JSON with Gson
+            Gson gson = new Gson();
+            JsonObject root = gson.fromJson(json, JsonObject.class);
+
+            JsonArray items = root.getAsJsonArray("items");
+            if (items == null) throw new RuntimeException("No 'items' array found in JSON.");
+            for (JsonElement e : items) {
+                JsonObject item = e.getAsJsonObject();
+                if (!item.has("remapID")) { // ignore remapped/alias items
+                    String displayName = item.has("displayName") ? item.get("displayName").getAsString() : item.get("name").getAsString();
+                    displayName = FormatUtils.removeNonAscii(displayName).toLowerCase();
+
+                    for (Map.Entry<String, WynnItem> entry : itemsCopy.entrySet()) {
+                        String cleanedName = entry.getValue().name != null ? FormatUtils.removeNonAscii(entry.getValue().name) : null;
+                        String cleanedKey = FormatUtils.removeNonAscii(entry.getKey());
+                        String cleanedInternal = entry.getValue().internalName != null ? FormatUtils.removeNonAscii(entry.getValue().internalName) : null;
+
+                        if ((cleanedName != null && cleanedName.equalsIgnoreCase(displayName)) || cleanedKey.equalsIgnoreCase(displayName) || (cleanedInternal != null && cleanedInternal.equalsIgnoreCase(displayName))) {
+                            existingItems.add(entry.getKey());
+                        }
+                    }
+
+                }
+            }
+
+
+            itemsCopy.keySet().removeAll(existingItems);
+            itemsCopy = itemsCopy.entrySet().stream()
+                    .filter(e -> e.getValue().type == ItemType.ARMOUR
+                            || e.getValue().type == ItemType.ACCESSORY)
+                    .collect(Collectors.toMap(
+                            Map.Entry::getKey,
+                            Map.Entry::getValue
+                    ));
+
+            System.out.println(itemsCopy.keySet());
+
         }
     }
 }

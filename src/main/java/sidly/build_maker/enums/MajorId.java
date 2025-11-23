@@ -111,6 +111,7 @@ public enum MajorId {
     HELLFIRE,
     FAN_THE_HAMMER,
     WORMHOLE_2,
+    SPECTRAL_MEMORY,
     UNKNOWN
 
 }
